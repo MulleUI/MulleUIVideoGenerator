@@ -158,28 +158,23 @@ ten second run:
 | 800x600 | 30 fps  | 30 fps      | 30 fps  |
 | 800x600 | 120 fps | 119 fps     | 120 fps |
 
-The loop numbers are the `--fps` pacing plus the framebuffer readback, not the
-pipeline, and they divide the frames by the wall time of the run, which includes
-about a third of a second of setup. At 800x600 an unpaced run renders and reads
-the framebuffer back in 0.99 ms per frame: the readback goes through
-`CGBitmapGetRGBABytes`, which shuffles the native ARGB32 bytes into straight
-RGBA without the float round trip the per-pixel API would take. What is left is
-the encode, about 7 ms per 800x600 JPEG on the encoder thread, so the stream
-holds 120 fps and the queue depth absorbs hiccups instead of covering a
-chronically slow stage. The movie and snapshot destinations are unchanged and
-still encode on the render thread.
+The loop numbers are the `--fps` pacing plus the framebuffer readback, counted
+over the whole run and so including about a third of a second of setup. At
+800x600 an unpaced run renders and reads back in 0.99 ms per frame through
+`CGBitmapGetRGBABytes`, which shuffles native ARGB32 into straight RGBA without
+a float round trip; the encode takes about 7 ms per JPEG on the encoder thread,
+which is why 120 fps holds. The movie and snapshot destinations still encode on
+the render thread.
 
 The table is from `mulle-sde craft --build-style Release` on 2026-11-03, one
 MJPEG viewer attached, timing the arrival of each complete JPEG part instead of
 trusting the generator's own counters.
 
-Frames are not queued for a slow viewer either. Every viewer has one frame in
-flight; a viewer that has not finished it is skipped until it has, so it sees
-the newest frame instead of a backlog. The part of a frame that is still going
-out is retried with each following frame, so a viewer that stops reading loses
-frames but resumes when it reads again — before that retry a stalled viewer
-froze for good. A viewer that closes its connection is not an error, and more
-than eight simultaneous viewers are not accepted.
+Frames are not queued for a slow viewer either: the part of a frame that is
+still going out is retried with each following frame, so a viewer that stops
+reading loses frames but resumes when it reads again — before that retry a
+stalled viewer froze for good. A viewer that closes its connection is not an
+error, and more than eight simultaneous viewers are not accepted.
 
 A served run has no file to finalize, so it ends on `--frames`, on
 `[control quit]`, or on Ctrl-C: SIGINT and SIGTERM are turned into an ordinary
@@ -351,10 +346,9 @@ a scripted run is ended deterministically. `hold` wins over `emit` for the
 current frame, and `--frames 0` means no limit.
 
 `--render-frames n` limits the frames that are *drawn*, whether or not the
-script emitted them. A script that switches automatic emission off and holds
-every frame never reaches an emitted limit, so `--frames` alone would loop
-forever; `--render-frames` ends such a run, and the movie gets the frames that
-were actually emitted.
+script emitted them. A script that holds every frame never reaches an emitted
+limit, so `--frames` alone would loop forever; `--render-frames` ends it, and
+the movie gets the frames that were actually emitted.
 
 ## Clearing and overdraw
 
@@ -421,12 +415,11 @@ backend answers: the context is read back whole, with no window framebuffer, no
 `glReadPixels` and no cropping. The backend is named once, where the context is
 created, and nowhere else. Frames of a different size are scaled to the movie.
 
-The file is finalized when the application stops, whether that is `--frames`,
-`[control quit]`, Ctrl-C or `SIGTERM`, and that is when the AVI index is
-written. The last two count as the application stopping, so the index is
-written and the summary printed, with a `MulleUIVideoGenerator: signal N,
-stopping` line before it. Only a process that is killed without a chance to
-react, `SIGKILL`, leaves a movie unfinalized. If the movie cannot be opened,
+The file is finalized when the application stops — `--frames`, `[control
+quit]`, Ctrl-C or `SIGTERM` — and that is when the AVI index is written; an
+interrupted run prints `MulleUIVideoGenerator: signal N, stopping` before the
+summary. Only a process killed without a chance to react, `SIGKILL`, leaves a
+movie unfinalized. If the movie cannot be opened,
 written or finalized, the run stops at that frame and exits non-zero, so a
 batch render cannot mistake a missing or truncated file for success.
 
@@ -620,9 +613,8 @@ either, since the frames before the start are not drawn.
 ## Script errors
 
 If a script throws, MulleJS prints the error and its position and the run keeps
-going, so an edit can fix it without restarting. That is what an interactive
-run wants, and exactly what a batch run can not use: it would produce hundreds
-of empty frames and exit 0.
+going, so an edit can fix it without restarting. An interactive run wants that;
+a batch run would silently record hundreds of empty frames and exit 0.
 
 `--strict` stops at the first script error and exits non-zero. The frame that
 was being drawn is still kept — it is already on the canvas — so the snapshot
@@ -645,8 +637,8 @@ frames=300 emitted=300 errors=0 bytes=36864000
 
 It goes to stderr because stdout belongs to the script's `print`, and it is
 printed after the file is finalized, so `bytes` is the size of the finished
-file. That makes `frames=… emitted=… errors=…` a one-line assertion for a
-scripted render, without probing the movie.
+file and `frames=… emitted=… errors=…` a one-line assertion for a scripted
+render.
 
 A snapshot run names the image and its pixel size before the summary, so the
 dimensions are visible without opening the file:
@@ -670,8 +662,7 @@ or truncated file is the failure a caller has to act on. Script errors without
 `--strict` do not change the exit code, they are counted in the summary line.
 
 An interrupted run is not a failure: once its destination is finalized it exits
-`0`, and the summary is preceded by `MulleUIVideoGenerator: signal N, stopping`
-so a caller can tell it from a run that reached `--frames`.
+`0`.
 
 ## Setup script and hot reload
 
@@ -684,10 +675,9 @@ script is therefore all it takes to steer a running generator.
 
 ## Notes
 
-- The context is the whole canvas: there is no window decoration, no title bar
-  and no resize, so `width` and `height` stay what `--width` and `--height` said
-  for the whole run. Both are rounded to whole pixels before the context is
-  made, because a pixel buffer cannot hold a fraction of one.
+- The context is the whole canvas: no title bar, no resize, so `width` and
+  `height` stay what `--width` and `--height` said. Both are rounded to whole
+  pixels, because a pixel buffer cannot hold a fraction of one.
 - This build links Cairo only, which is why it has no window backend. That is
   a backend bug, not a property of the generator: Cairo and NanoVG currently
   cannot share a binary because both override `-[CGContext forgetTextureID:]`
