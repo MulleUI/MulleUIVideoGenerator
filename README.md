@@ -121,21 +121,19 @@ it is what a player needs, and it is the same hint `ffmpeg -framerate 30 -i
 http://127.0.0.1:8088/ out.mkv` takes. A recording made with `--output` needs
 no hint: the AVI keeps the real rate.
 
-`--serve-port <n>` picks the port, `--serve` defaults to 8088. The listener is
-loopback only and has no authentication, because a generator is a developer
-tool and not a service. The stream is a destination like `--output` and
-`--snapshot`, so those three cannot be combined, and a served run writes no
-file: the summary line reports `bytes=0`.
+`--serve-port <n>` picks the port. The listener is loopback only and has no
+authentication, because a generator is a developer tool and not a service. The
+stream is a destination like `--output` and `--snapshot`, so those three cannot
+be combined, and a served run writes no file: the summary line reports
+`bytes=0`.
 
 The stream is a three stage pipeline. The render loop takes the screenshot and
 hands it to an encoder `MulleInvocationQueue`, which turns it into one JPEG and
 hands that to a caster queue that owns the sockets. The hand-offs carry
 objects, not payloads: the screenshot becomes a `UIBitmapImage`, which takes
 ownership of the bitmap, and the encoder passes the JPEG bytes on as an
-`NSData`. The sender relinquishes access with `MulleObjCTAOKnownThreadSafe`
-and the receiving thread gains it again, which is the no-op pair a thread safe
-object documents. The stream itself is `<MulleObjCThreadSafe>`, so the render
-loop and both queues can message it.
+`NSData`. The stream itself is `<MulleObjCThreadSafe>`, so the render loop and
+both queues can message it.
 
 The render loop never waits for either stage: `sendBitmap:` enqueues and
 returns. Each queue takes up to `UIVideoGeneratorStreamPipelineDepth` (three)
@@ -145,9 +143,8 @@ queue is full the frame is dropped, and a viewer that has not finished the
 previous frame is skipped, so a viewer gets the newest picture and not a
 backlog.
 
-That depth is what a 60 Hz 800x600 stream needed. Reading the framebuffer back
-and encoding a frame both cost real time, so with a single frame in flight
-every second picture was lost.
+That depth is what a 60 Hz 800x600 stream needed: with a single frame in
+flight, readback and encode cost enough that every second picture was lost.
 
 Measured on a Release build of `demo/frame.js` with one viewer attached, over a
 ten second run:
@@ -172,20 +169,17 @@ holds 120 fps and the queue depth absorbs hiccups instead of covering a
 chronically slow stage. The movie and snapshot destinations are unchanged and
 still encode on the render thread.
 
-Build the measured configuration with
-`mulle-sde craft --build-style Release`.
-
-The numbers above were measured on 2026-11-03 from a Release build with one
+The table is from `mulle-sde craft --build-style Release` on 2026-11-03, one
 MJPEG viewer attached, timing the arrival of each complete JPEG part instead of
 trusting the generator's own counters.
 
 Frames are not queued for a slow viewer either. Every viewer has one frame in
-flight; a viewer that has not finished it is skipped until it has, so a viewer
-sees the newest frame instead of a backlog. The part of a frame that is still
-going out is retried with each following frame, so a viewer that stops reading
-loses frames but resumes when it reads again. A viewer that closes its
-connection is not an error, and more than eight simultaneous viewers are simply
-not accepted.
+flight; a viewer that has not finished it is skipped until it has, so it sees
+the newest frame instead of a backlog. The part of a frame that is still going
+out is retried with each following frame, so a viewer that stops reading loses
+frames but resumes when it reads again — before that retry a stalled viewer
+froze for good. A viewer that closes its connection is not an error, and more
+than eight simultaneous viewers are not accepted.
 
 A served run has no file to finalize, so it ends on `--frames`, on
 `[control quit]`, or on Ctrl-C: SIGINT and SIGTERM are turned into an ordinary
@@ -196,33 +190,20 @@ little behind.
 
 ## Known frame drops
 
-Three things can make a viewer see fewer frames than a run emitted. Two are by
-design; the third was a defect and is fixed.
+A late viewer misses the frames drawn before it was attached: the bitmap is
+dropped unencoded while no viewer is registered, and registration takes as long
+as a connect and a request, so the first frame arrives about 0.11 s into the
+run. A ten second run at 60 fps therefore delivers 596 of 600 frames while the
+run itself is fine. A full pipeline drops the newest frame instead of queueing
+it: an unpaced run draws 1200 frames in 1.16 s and delivers 202. Both are by
+design.
 
-**A late viewer misses the frames drawn before it was attached.** The bitmap is
-dropped without encoding while no viewer is registered, and registration takes
-as long as a connect, a request and a caster poll. On this machine the first
-frame reaches a viewer 0.11 s after process start, six frames at 60 fps, so a
-viewer that attaches two seconds into a run gets 57 frames in that first
-partial second and exactly 60 in every second after it. That is why a ten
-second run can deliver 596 of 600 frames while the run itself is fine.
-
-**A full pipeline drops the newest frame.** When the encoder or the caster
-queue already holds `UIVideoGeneratorStreamPipelineDepth` frames, the frame is
-skipped, and a viewer that has not finished its previous frame is skipped too.
-That is by design: an unpaced run draws 1200 frames in 1.16 s, delivers 202 and
-drops 998. In a paced run with headroom, an 800x600 JPEG takes about 5 ms of an
-8 ms slice at 120 fps, so it does not happen.
-
-**A viewer that stops reading pauses and then resumes.** A viewer read for
-1.5 s, then left the socket alone for three seconds, then read again: 90 frames
-before the pause, 268 waiting in the kernel buffers, and 120 more after it read
-again, while the run emitted all 900 frames and exited 0. The part that was in
-flight when the socket filled up stays `pending`, and `-retryViewers` finishes
-it with every following frame, so a viewer that is behind is skipped — it loses
-frames, never its connection. Before that retry existed the same run froze: 90
-frames, then nothing for the remaining ten seconds. A stalled viewer is not a
-slow encoder, so a deeper queue only delays the freeze; what keeps the
+A viewer that stops reading is the case that was a defect. One that read for
+1.5 s, left the socket alone for three seconds and then read again saw 90
+frames, 268 buffered and 120 more, while the run emitted all 900 and exited 0.
+The part in flight when the socket filled up stays `pending` and `-retryViewers`
+finishes it with the next frame, so a viewer that is behind loses frames, never
+its connection. A deeper queue would only delay the freeze; what keeps the
 connection alive is finishing the pending bytes.
 
 ## The frame script
@@ -366,10 +347,8 @@ else
 ```
 
 `--frames n` stops the application after `n` emitted frames, which is also how
-a scripted run is ended deterministically. A person watching can press Ctrl-C
-instead: SIGINT and SIGTERM end the loop the same way `[control quit]` does, so
-the movie is finalized and the summary printed. `hold` wins over `emit` for the
-current frame. `--frames 0` means no limit.
+a scripted run is ended deterministically. `hold` wins over `emit` for the
+current frame, and `--frames 0` means no limit.
 
 `--render-frames n` limits the frames that are *drawn*, whether or not the
 script emitted them. A script that switches automatic emission off and holds
@@ -610,14 +589,12 @@ mulle-sde run -- --frames 60 --output layout.avi demo/layout.js
 
 ## Frame pacing
 
-Frames are drawn in real time, one every `1 / fps` seconds, so `time` is the
-wall clock time of the run and an edit lands in the frame that matches the
-moment it was saved: `--fps 5` gives two seconds of screen time per second of
-editing. Pacing uses an absolute deadline per frame (`start + frame / fps`), so
-a frame that takes longer than its slice does not push the run behind.
-
-A batch run, where no one watches, should pass `--unpaced` to draw as fast as
-the CPU allows. The movie keeps the `--fps` rate either way.
+One frame every `1 / fps` seconds, so `time` is the wall clock time of the run
+and an edit lands in the frame that matches the moment it was saved: `--fps 5`
+gives two seconds of screen time per second of editing. The deadline is
+absolute (`start + frame / fps`), so a slow frame does not push the run behind.
+A batch run, where no one watches, passes `--unpaced`; the movie keeps the
+`--fps` rate either way.
 
 ## Random numbers
 
@@ -711,9 +688,6 @@ script is therefore all it takes to steer a running generator.
   and no resize, so `width` and `height` stay what `--width` and `--height` said
   for the whole run. Both are rounded to whole pixels before the context is
   made, because a pixel buffer cannot hold a fraction of one.
-- If a script throws, the error and its position are printed by MulleJS and
-  the generator keeps running, so the file can be fixed and the next frame
-  picks it up. `--strict` turns the first error into a non-zero exit.
 - This build links Cairo only, which is why it has no window backend. That is
   a backend bug, not a property of the generator: Cairo and NanoVG currently
   cannot share a binary because both override `-[CGContext forgetTextureID:]`
