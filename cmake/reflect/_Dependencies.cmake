@@ -413,3 +413,114 @@ else()
 ${CMAKE_STATIC_LIBRARY_PREFIX}MulleObjC-startup${CMAKE_STATIC_LIBRARY_SUFFIX}")
    endif()
 endif()
+
+
+#
+# Generated from sourcetree: B092ACEF-8022-43B7-A2E1-1F247035D351;MulleInvocationQueue;no-singlephase;
+# Disable with : `mulle-sourcetree mark MulleInvocationQueue no-link`
+# Disable for this platform: `mulle-sourcetree mark MulleInvocationQueue no-cmake-platform-${MULLE_UNAME}`
+# Disable for a sdk: `mulle-sourcetree mark MulleInvocationQueue no-cmake-sdk-<name>`
+#
+if( COLLECT_ALL_LOAD_DEPENDENCY_LIBRARIES_AS_NAMES)
+   list( APPEND ALL_LOAD_DEPENDENCY_LIBRARIES "MulleInvocationQueue")
+else()
+   if( NOT MULLE_INVOCATION_QUEUE_LIBRARY)
+      foreach( _TMP_MULLE_INVOCATION_QUEUE_LIBRARY_TARGET MulleInvocationQueue)
+         if( TARGET ${_TMP_MULLE_INVOCATION_QUEUE_LIBRARY_TARGET})
+            set( MULLE_INVOCATION_QUEUE_LIBRARY ${_TMP_MULLE_INVOCATION_QUEUE_LIBRARY_TARGET})
+            break()
+         endif()
+      endforeach()
+      if( NOT MULLE_INVOCATION_QUEUE_LIBRARY)
+         find_library( MULLE_INVOCATION_QUEUE_LIBRARY NAMES
+            ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleInvocationQueue${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
+            ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleInvocationQueue${MULLE_PREFERRED_LIBRARY_SUFFIX}
+            ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleInvocationQueue${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
+            ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleInvocationQueue${MULLE_FALLBACK_LIBRARY_SUFFIX}
+            MulleInvocationQueue
+            NO_CMAKE_SYSTEM_PATH NO_SYSTEM_ENVIRONMENT_PATH NO_CMAKE_FIND_ROOT_PATH
+         )
+         if( NOT MULLE_INVOCATION_QUEUE_LIBRARY AND NOT DEPENDENCY_IGNORE_SYSTEM_LIBRARIES)
+            find_library( MULLE_INVOCATION_QUEUE_LIBRARY NAMES
+               ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleInvocationQueue${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
+               ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleInvocationQueue${MULLE_PREFERRED_LIBRARY_SUFFIX}
+               ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleInvocationQueue${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
+               ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleInvocationQueue${MULLE_FALLBACK_LIBRARY_SUFFIX}
+               MulleInvocationQueue
+            )
+         endif()
+      endif()
+      message( STATUS "MULLE_INVOCATION_QUEUE_LIBRARY is ${MULLE_INVOCATION_QUEUE_LIBRARY}")
+   endif()
+   if( MULLE_INVOCATION_QUEUE_LIBRARY)
+         #
+         # Add MULLE_INVOCATION_QUEUE_LIBRARY to ALL_LOAD_DEPENDENCY_LIBRARIES list.
+         # Disable with: `mulle-sourcetree mark MulleInvocationQueue no-cmake-add`
+         #
+         if( NOT ${MULLE_INVOCATION_QUEUE_LIBRARY} IN_LIST ALL_LOAD_DEPENDENCY_LIBRARIES)
+            list( APPEND ALL_LOAD_DEPENDENCY_LIBRARIES ${MULLE_INVOCATION_QUEUE_LIBRARY})
+         endif()
+         #
+         # Inherit information from dependency.
+         # Encompasses: no-cmake-searchpath,no-cmake-dependency,no-cmake-loader
+         # Disable with: `mulle-sourcetree mark MulleInvocationQueue no-cmake-inherit`
+         #
+         # temporarily expand CMAKE_MODULE_PATH
+         get_filename_component( _TMP_MULLE_INVOCATION_QUEUE_ROOT "${MULLE_INVOCATION_QUEUE_LIBRARY}" DIRECTORY)
+         get_filename_component( _TMP_MULLE_INVOCATION_QUEUE_ROOT "${_TMP_MULLE_INVOCATION_QUEUE_ROOT}" DIRECTORY)
+         #
+         #
+         # Search for "Definitions.cmake" and "DependenciesAndLibraries.cmake" to include.
+         # Disable with: `mulle-sourcetree mark MulleInvocationQueue no-cmake-dependency`
+         #
+         foreach( _TMP_MULLE_INVOCATION_QUEUE_NAME "MulleInvocationQueue")
+            set( _TMP_MULLE_INVOCATION_QUEUE_DIR "${_TMP_MULLE_INVOCATION_QUEUE_ROOT}/include/${_TMP_MULLE_INVOCATION_QUEUE_NAME}/cmake")
+            # use explicit path to avoid "surprises"
+            if( IS_DIRECTORY "${_TMP_MULLE_INVOCATION_QUEUE_DIR}")
+               list( INSERT CMAKE_MODULE_PATH 0 "${_TMP_MULLE_INVOCATION_QUEUE_DIR}")
+               # we only want top level INHERIT_OBJC_DEPS, so disable them
+               if( NOT NO_INHERIT_OBJC_DEPS)
+                  set( NO_INHERIT_OBJC_DEPS OFF)
+               endif()
+               list( APPEND _TMP_INHERIT_OBJC_DEPS ${NO_INHERIT_OBJC_DEPS})
+               set( NO_INHERIT_OBJC_DEPS ON)
+               #
+               include( "${_TMP_MULLE_INVOCATION_QUEUE_DIR}/DependenciesAndLibraries.cmake" OPTIONAL)
+               #
+               list( GET _TMP_INHERIT_OBJC_DEPS -1 NO_INHERIT_OBJC_DEPS)
+               list( REMOVE_AT _TMP_INHERIT_OBJC_DEPS -1)
+               list( REMOVE_ITEM CMAKE_MODULE_PATH "${_TMP_MULLE_INVOCATION_QUEUE_DIR}")
+               #
+               unset( MULLE_INVOCATION_QUEUE_DEFINITIONS)
+               unset( MULLE_INVOCATION_QUEUE_RENDEZVOUS_GLOBALS)
+               include( "${_TMP_MULLE_INVOCATION_QUEUE_DIR}/Definitions.cmake" OPTIONAL)
+               list( APPEND INHERITED_DEFINITIONS ${MULLE_INVOCATION_QUEUE_DEFINITIONS})
+               include( "${_TMP_MULLE_INVOCATION_QUEUE_DIR}/Definitions.cmake" OPTIONAL)
+               list( APPEND RENDEZVOUS_GLOBALS ${MULLE_INVOCATION_QUEUE_RENDEZVOUS_GLOBALS})
+               break()
+            else()
+               message( STATUS "${_TMP_MULLE_INVOCATION_QUEUE_DIR} not found")
+            endif()
+         endforeach()
+         #
+         # Search for "MulleObjCDeps+<name>.h" in include directory.
+         # Disable with: `mulle-sourcetree mark MulleInvocationQueue no-cmake-loader`
+         #
+         if( NOT NO_INHERIT_OBJC_DEPS)
+            foreach( _TMP_MULLE_INVOCATION_QUEUE_NAME "MulleInvocationQueue")
+               set( _TMP_MULLE_INVOCATION_QUEUE_FILE "${_TMP_MULLE_INVOCATION_QUEUE_ROOT}/include/${_TMP_MULLE_INVOCATION_QUEUE_NAME}/MulleObjCDeps+${_TMP_MULLE_INVOCATION_QUEUE_NAME}.h")
+               if( EXISTS "${_TMP_MULLE_INVOCATION_QUEUE_FILE}")
+                  list( APPEND INHERITED_OBJC_DEPS ${_TMP_MULLE_INVOCATION_QUEUE_FILE})
+                  break()
+               endif()
+            endforeach()
+         endif()
+   else()
+      # Disable with: `mulle-sourcetree mark MulleInvocationQueue no-require-link`
+      message( SEND_ERROR "MULLE_INVOCATION_QUEUE_LIBRARY was not found in ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleInvocationQueue${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
+${MULLE_PREFERRED_LIBRARY_PREFIX}MulleInvocationQueue${MULLE_PREFERRED_LIBRARY_SUFFIX}
+${MULLE_FALLBACK_LIBRARY_PREFIX}MulleInvocationQueue${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
+${MULLE_FALLBACK_LIBRARY_PREFIX}MulleInvocationQueue${MULLE_FALLBACK_LIBRARY_SUFFIX}
+MulleInvocationQueue")
+   endif()
+endif()

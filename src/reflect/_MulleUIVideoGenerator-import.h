@@ -56,6 +56,21 @@
 //        (use `mulle-sourcetree-to-c --unames` to list known values)
 #import <MulleCGCairo/MulleCGCairo.h>   // MulleCGCairo
 
+// To remove the following dependency (headers and library) completely:
+//   `mulle-sde dependency remove MulleInvocationQueue`
+// (Use B092ACEF-8022-43B7-A2E1-1F247035D351 instead of MulleInvocationQueue, if there are duplicate entries)
+//
+// You can tweak the following #import with these commands:
+//    remove #import      : `mulle-sde dependency mark MulleInvocationQueue no-header`
+//    rename              : `mulle-sde dependency|library set MulleInvocationQueue include whatever.h`
+//    reorder             : `mulle-sde dependency move MulleInvocationQueue <up|down>`
+//    toggle objc         : `mulle-sde dependency mark MulleInvocationQueue [no-]import`
+//    toggle public       : `mulle-sde dependency mark MulleInvocationQueue [no-]public`
+//    toggle optional     : `mulle-sde dependency mark MulleInvocationQueue [no-]require`
+//    remove for platform : `mulle-sde dependency mark MulleInvocationQueue no-platform-<uname>`
+//        (use `mulle-sourcetree-to-c --unames` to list known values)
+#import <MulleInvocationQueue/MulleInvocationQueue.h>   // MulleInvocationQueue
+
 #ifdef __has_include
 # if __has_include( "_MulleUIVideoGenerator-include.h")
 #  include "_MulleUIVideoGenerator-include.h"

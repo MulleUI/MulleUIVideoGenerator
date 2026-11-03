@@ -36,6 +36,8 @@
 
 #import "import-private.h"
 
+#import <MulleInvocationQueue/MulleInvocationQueue.h>
+
 #ifdef __has_include
 # if __has_include( "UIBitmapImage+JPGEncoder.h")
 #  import "UIBitmapImage+JPGEncoder.h"
@@ -46,14 +48,30 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <time.h>
 #include <unistd.h>
 
 
-#define UIVideoGeneratorStreamBoundary   "mulleuivideogenerator"
+#define UIVideoGeneratorStreamBoundary        "mulleuivideogenerator"
+
+//
+// frames a queue may hold: one running and a couple waiting. More would only
+// delay the picture a viewer sees.
+//
+#define UIVideoGeneratorStreamPipelineDepth   3
+
+//
+// how long the end of a run waits for a viewer that is behind to take the rest
+// of the frame it already has. Shorter than the interval of a whole frame at
+// 60 Hz would be pointless, longer would delay every run that ends with a
+// viewer that has stopped reading for good.
+//
+#define UIVideoGeneratorStreamDrainTimeout    500
 
 
 static char   streamResponse[] =
@@ -80,6 +98,15 @@ static void   closeViewer( struct UIVideoGeneratorStreamViewer *viewer)
 // Only for the HTTP header, which is a few hundred bytes: a partial write here
 // means the viewer is gone or wedged, and dropping it is the right answer.
 //
+static long   monotonicMilliseconds( void)
+{
+   struct timespec   now;
+
+   clock_gettime( CLOCK_MONOTONIC, &now);
+   return( (long) now.tv_sec * 1000L + (long) (now.tv_nsec / 1000000L));
+}
+
+
 static BOOL   sendAll( int fd, char *bytes, size_t length)
 {
    ssize_t   written;
@@ -95,6 +122,15 @@ static BOOL   sendAll( int fd, char *bytes, size_t length)
    }
    return( YES);
 }
+
+
+@interface UIVideoGeneratorStream ()
+- (void) pollViewers;
+- (void) retryViewers;
+- (void) drainViewers;
+- (void) encodeImage:(UIBitmapImage *) image;
+- (void) castData:(NSData *) data;
+@end
 
 
 @implementation UIVideoGeneratorStream
@@ -114,6 +150,7 @@ static BOOL   sendAll( int fd, char *bytes, size_t length)
 {
    struct sockaddr_in   address;
    NSUInteger           i;
+   NSUInteger           configuration;
    int                  fd;
    int                  flags;
    int                  yes;
@@ -168,20 +205,37 @@ static BOOL   sendAll( int fd, char *bytes, size_t length)
 
    _listenFD = fd;
    _port     = (unsigned short) port;
+
+   //
+   // terminate has to wait for the invocations that are already queued, or a
+   // final frame could be lost when a run ends
+   //
+   configuration = MulleInvocationQueueCatchesExceptions
+                   | MulleInvocationQueueTerminateWaitsForCompletion;
+
+   _encoderQueue = [[MulleInvocationQueue invocationQueueWithCapacity:0
+                                                       configuration:configuration] retain];
+   _casterQueue  = [[MulleInvocationQueue invocationQueueWithCapacity:0
+                                                       configuration:configuration] retain];
+   if( ! _encoderQueue || ! _casterQueue)
+   {
+      fprintf( stderr, "MulleUIVideoGenerator: could not create the stream queues\n");
+      [self release];
+      return( nil);
+   }
+
+   [_encoderQueue start];
+   [_casterQueue start];
    return( self);
 }
 
 
 - (void) dealloc
 {
-   NSUInteger   i;
+   [self finish];
 
-   for( i = 0; i < UIVideoGeneratorStreamMaxViewers; i++)
-      closeViewer( &_viewers[ i]);
-
-   if( _listenFD >= 0)
-      close( _listenFD);
-
+   [_encoderQueue release];
+   [_casterQueue release];
    [super dealloc];
 }
 
@@ -193,8 +247,42 @@ static BOOL   sendAll( int fd, char *bytes, size_t length)
 
 
 //
+// The queues are terminated and not just released: terminate joins the
+// execution threads. Closing the sockets happens after that, so the caster is
+// not using a descriptor that is already gone, and this thread may touch the
+// sockets for the drain.
+//
+- (void) finish
+{
+   NSUInteger   i;
+
+   if( _finished)
+      return;
+   _finished = YES;
+
+   [_encoderQueue terminate];
+   [_casterQueue terminate];
+
+   //
+   // a frame that was half out when the run ended would otherwise be cut off
+   // by the close below, leaving the viewer with a truncated part
+   //
+   [self drainViewers];
+
+   for( i = 0; i < UIVideoGeneratorStreamMaxViewers; i++)
+      closeViewer( &_viewers[ i]);
+
+   if( _listenFD >= 0)
+      close( _listenFD);
+   _listenFD = -1;
+}
+
+
+//
 // More viewers than slots are closed instead of queued: the viewer that gets a
 // slot is the one that connected first, and the browser can simply reload.
+//
+// Runs on the caster queue.
 //
 - (void) acceptViewers
 {
@@ -274,6 +362,20 @@ static BOOL   sendAll( int fd, char *bytes, size_t length)
 }
 
 
+- (void) updateViewerCount
+{
+   NSUInteger   i;
+   NSUInteger   count;
+
+   count = 0;
+   for( i = 0; i < UIVideoGeneratorStreamMaxViewers; i++)
+      if( _viewers[ i].fd >= 0 && _viewers[ i].responded)
+         count++;
+
+   _mulle_atomic_pointer_write( &_viewerCount, (void *) (uintptr_t) count);
+}
+
+
 - (void) flushViewer:(struct UIVideoGeneratorStreamViewer *) viewer
 {
    ssize_t   written;
@@ -302,8 +404,87 @@ static BOOL   sendAll( int fd, char *bytes, size_t length)
 
 
 //
-// The JPEG is encoded once and copied into a buffer per viewer, because each
-// connection has its own position in the stream.
+// Finishes the frame that is still going out. A viewer that stopped on EAGAIN
+// keeps its `pending` buffer, and without this it would be skipped by every
+// following frame and never get anything again. Skipping a stalled viewer may
+// cost it pictures, never its connection.
+//
+- (void) retryViewers
+{
+   struct UIVideoGeneratorStreamViewer   *viewer;
+   NSUInteger                            i;
+
+   for( i = 0; i < UIVideoGeneratorStreamMaxViewers; i++)
+   {
+      viewer = &_viewers[ i];
+      if( viewer->fd < 0 || ! viewer->pending)
+         continue;
+
+      [self flushViewer:viewer];
+   }
+}
+
+
+//
+// Waits a bounded moment for the viewers that still have bytes to send, then
+// gives up. Only called after the queues are joined, so no caster thread is
+// using the sockets while this polls them.
+//
+- (void) drainViewers
+{
+   struct UIVideoGeneratorStreamViewer   *viewers[ UIVideoGeneratorStreamMaxViewers];
+   struct UIVideoGeneratorStreamViewer   *viewer;
+   struct pollfd                         fds[ UIVideoGeneratorStreamMaxViewers];
+   long                                  start;
+   long                                  remaining;
+   NSUInteger                            i;
+   NSUInteger                            n;
+   int                                   rc;
+
+   start = monotonicMilliseconds();
+   for( ;;)
+   {
+      n = 0;
+      for( i = 0; i < UIVideoGeneratorStreamMaxViewers; i++)
+      {
+         viewer = &_viewers[ i];
+         if( viewer->fd < 0 || ! viewer->pending)
+            continue;
+
+         viewers[ n]     = viewer;
+         fds[ n].fd      = viewer->fd;
+         fds[ n].events  = POLLOUT;
+         fds[ n].revents = 0;
+         n++;
+      }
+
+      if( ! n)
+         return;
+
+      remaining = UIVideoGeneratorStreamDrainTimeout - (monotonicMilliseconds() - start);
+      if( remaining <= 0)
+         return;
+
+      rc = poll( fds, (nfds_t) n, (int) remaining);
+      if( rc < 0)
+      {
+         if( errno == EINTR)
+            continue;
+         return;
+      }
+      if( rc == 0)
+         return;
+
+      for( i = 0; i < n; i++)
+         if( fds[ i].revents)
+            [self flushViewer:viewers[ i]];
+   }
+}
+
+
+//
+// The JPEG is copied into a buffer per viewer, because each connection has its
+// own position in the stream.
 //
 - (void) sendJPEG:(void *) bytes
            length:(NSUInteger) length
@@ -323,6 +504,12 @@ static BOOL   sendAll( int fd, char *bytes, size_t length)
                                      (unsigned long) length);
    frameLength = headerLength + length + 2;
 
+   //
+   // clear what a slow viewer still owes the socket before offering it the new
+   // picture, so the frame in flight cannot wedge the connection
+   //
+   [self retryViewers];
+
    for( i = 0; i < UIVideoGeneratorStreamMaxViewers; i++)
    {
       viewer = &_viewers[ i];
@@ -330,8 +517,9 @@ static BOOL   sendAll( int fd, char *bytes, size_t length)
          continue;
 
       //
-      // still sending the previous frame: skip this one. A live stream wants
-      // the newest picture, not a backlog of every picture produced.
+      // still sending the previous frame after the retry: skip this one. A
+      // live stream wants the newest picture, not a backlog of every picture
+      // produced.
       //
       if( viewer->pending)
          continue;
@@ -357,39 +545,129 @@ static BOOL   sendAll( int fd, char *bytes, size_t length)
 
 - (BOOL) sendBitmap:(struct CGBitmap) bitmap
 {
-   struct mulle_data   data;
-   UIBitmapImage       *image;
-   NSUInteger          i;
-   BOOL                hasViewer;
+   UIBitmapImage   *image;
+
+   if( _finished || _encodeError)
+   {
+      CGBitmapDone( bitmap);
+      return( NO);
+   }
 
    //
-   // no thread and no queue: the sockets are worked on the render thread, once
-   // per emitted frame, which is also the rate a viewer wants
+   // only the caster knows about viewers. Poll it until one shows up, so a
+   // viewer can connect to an idle generator. A queued frame polls anyway, in
+   // -castData:.
    //
-   [self acceptViewers];
-   [self readRequests];
-
-   hasViewer = NO;
-   for( i = 0; i < UIVideoGeneratorStreamMaxViewers; i++)
-      if( _viewers[ i].fd >= 0 && _viewers[ i].responded)
-         hasViewer = YES;
-
-   if( ! hasViewer)
+   if( ! _mulle_atomic_pointer_read( &_viewerCount))
+   {
+      CGBitmapDone( bitmap);
+      if( ! [_casterQueue numberOfInvocations])
+         [_casterQueue addInvocation:[NSInvocation mulleInvocationWithTarget:self
+                                                                   selector:@selector( pollViewers)]];
       return( YES);
+   }
 
+   //
+   // the encoder runs ahead of the caster on a big canvas. A queue full of
+   // screenshots would show a viewer pictures from seconds ago, so the frame is
+   // dropped instead
+   //
+   if( [_encoderQueue numberOfInvocations] >= UIVideoGeneratorStreamPipelineDepth)
+   {
+      CGBitmapDone( bitmap);
+      return( YES);
+   }
+
+   //
+   // freeWhenDone:YES makes the image the owner of the screenshot
+   //
    image = [UIBitmapImage imageWithBitmap:bitmap
-                             freeWhenDone:NO];
+                             freeWhenDone:YES];
    if( ! image)
       return( NO);
 
-   data = [image JPGCData];
-   if( ! data.length)
-      return( NO);
+   //
+   // the encoder thread gains access with the same strategy, so this pair does
+   // nothing for a thread safe object - it documents the hand over
+   //
+   [image mulleRelinquishAccessWithTAOStrategy:MulleObjCTAOKnownThreadSafe];
 
-   [self sendJPEG:data.bytes
-           length:data.length];
-   mulle_free( data.bytes);
+   [_encoderQueue addInvocation:[NSInvocation mulleInvocationWithTarget:self
+                                                               selector:@selector( encodeImage:)
+                                                                 object:image]];
    return( YES);
+}
+
+
+
+//
+// Encoder queue. The image is thread safe, so gaining access is a formality
+// here, but it is what the hand over requires and it autoreleases the image in
+// this thread's pool.
+//
+- (void) encodeImage:(UIBitmapImage *) image
+{
+   NSData             *data;
+   struct mulle_data  jpeg;
+
+   [image mulleGainAccessWithTAOStrategy:MulleObjCTAOKnownThreadSafe];
+
+   jpeg = [image JPGCData];
+   if( ! jpeg.bytes || ! jpeg.length)
+   {
+      _encodeError = YES;
+      return;
+   }
+
+   data = [NSData dataWithBytesNoCopy:jpeg.bytes
+                               length:jpeg.length
+                         freeWhenDone:YES];
+   if( ! data)
+   {
+      mulle_free( jpeg.bytes);
+      _encodeError = YES;
+      return;
+   }
+
+   //
+   // the caster is behind, so this picture would go out stale: drop it
+   //
+   if( [_casterQueue numberOfInvocations] >= UIVideoGeneratorStreamPipelineDepth)
+      return;
+
+   [data mulleRelinquishAccessWithTAOStrategy:MulleObjCTAOKnownThreadSafe];
+
+   [_casterQueue addInvocation:[NSInvocation mulleInvocationWithTarget:self
+                                                              selector:@selector( castData:)
+                                                                object:data]];
+}
+
+
+
+//
+// Caster queue, shared with -castData: only this queue touches the sockets.
+//
+- (void) pollViewers
+{
+   [self acceptViewers];
+   [self readRequests];
+   [self updateViewerCount];
+}
+
+
+//
+// Caster queue. The data is thread safe as well, so the gain only hands it
+// into this thread's pool.
+//
+- (void) castData:(NSData *) data
+{
+   [data mulleGainAccessWithTAOStrategy:MulleObjCTAOKnownThreadSafe];
+
+   [self acceptViewers];
+   [self readRequests];
+   [self updateViewerCount];
+   [self sendJPEG:(void *) [data bytes]
+           length:[data length]];
 }
 
 @end

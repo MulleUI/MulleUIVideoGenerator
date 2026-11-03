@@ -34,6 +34,8 @@
 //
 #import "import.h"
 
+#include <mulle-thread/mulle-atomic.h>
+
 
 #define UIVideoGeneratorStreamMaxViewers  8
 
@@ -41,7 +43,9 @@
 //
 // One viewer, from the first byte of its request to the last byte that was
 // handed to the kernel. `pending` is the frame currently going out; a viewer
-// that still has one is skipped instead of queued.
+// that still has one is skipped instead of queued, and the remainder is
+// retried with the next frame, so a slow reader loses frames but keeps its
+// connection.
 //
 struct UIVideoGeneratorStreamViewer
 {
@@ -58,16 +62,30 @@ struct UIVideoGeneratorStreamViewer
 // (`multipart/x-mixed-replace`). Each frame is a JPEG, the same encoding a
 // movie frame gets, so a viewer and an AVI file show the same pixels.
 //
-// Loopback only, and no authentication: a generator is a developer tool, not
-// a service. Every socket is non-blocking and worked on the render thread, so
-// a viewer that stops reading slows nothing down; it is served the next frame
-// it is ready for, or skipped.
+// The object is thread safe, so the render thread, the encoder thread and the
+// caster thread can all message it. The work is split over two
+// MulleInvocationQueues: one turns a UIBitmapImage into JPEG bytes, one owns
+// the sockets. Objects are handed over between them and the receiving thread
+// gains access with MulleObjCTAOKnownThreadSafe. Each queue holds only a few
+// frames, so a slow encoder or caster drops frames instead of queueing a
+// backlog a viewer would see seconds later.
 //
-@interface UIVideoGeneratorStream : MulleObject
+// Loopback only, and no authentication: a generator is a developer tool, not
+// a service.
+//
+@interface UIVideoGeneratorStream : MulleObject < MulleObjCThreadSafe>
 {
    int                                      _listenFD;
    unsigned short                           _port;
    struct UIVideoGeneratorStreamViewer      _viewers[ UIVideoGeneratorStreamMaxViewers];
+
+   MulleInvocationQueue                     *_encoderQueue;
+   MulleInvocationQueue                     *_casterQueue;
+
+   mulle_atomic_pointer_t                   _viewerCount;    // written by the caster
+
+   BOOL                                     _finished;
+   BOOL                                     _encodeError;
 }
 
 + (instancetype) streamWithPort:(NSUInteger) port;
@@ -76,9 +94,24 @@ struct UIVideoGeneratorStreamViewer
 - (NSUInteger) port;
 
 //
-// Encodes the bitmap as one JPEG and hands it to every viewer that is ready.
-// Returns NO when the frame could not be encoded; a viewer that goes away is
-// not an error. Without a connected viewer nothing is encoded.
+// Stops the two queues and joins them. Send it when the run is over and before
+// the process exits: the threads belong to this process, and the Objective-C
+// runtime waits for them while it shuts down. A frame that is still going out
+// is drained for a moment before the sockets close, bounded so a viewer that
+// has stopped reading does not hold up the end of the run. Safe to send more
+// than once.
+//
+- (void) finish;
+
+//
+// Hands the bitmap to the encoder queue and returns at once; the call takes
+// ownership of the bitmap, whether the frame is encoded, dropped or the
+// queues have stopped.
+//
+// Returns NO when the frame could not be handed over, or when the encoder
+// already failed, which is the sticky error the caller stops the run on. A
+// viewer that goes away is not an error, and without a connected viewer
+// nothing is encoded.
 //
 - (BOOL) sendBitmap:(struct CGBitmap) bitmap;
 

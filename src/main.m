@@ -40,6 +40,7 @@
 #include <assert.h>
 #include <errno.h>
 #include <math.h>
+#include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -71,6 +72,38 @@ enum
 };
 
 
+//
+// Ctrl-C and `kill` stop a run the way `[control quit]` does: the loop ends,
+// the movie is finalized and the summary is printed. A handler may only set a
+// flag, so this is all it does; the rest happens in the loop.
+//
+static volatile sig_atomic_t   stopSignal;
+
+
+static void   rememberStopSignal( int signal)
+{
+   stopSignal = (sig_atomic_t) signal;
+}
+
+
+//
+// No SA_RESTART, so a pending sleep returns instead of being resumed and the
+// loop can react at once rather than after the current frame interval.
+//
+static void   installStopSignalHandlers( void)
+{
+   struct sigaction   action;
+
+   memset( &action, 0, sizeof( action));
+   action.sa_handler = rememberStopSignal;
+   sigemptyset( &action.sa_mask);
+   action.sa_flags = 0;
+
+   sigaction( SIGINT, &action, NULL);
+   sigaction( SIGTERM, &action, NULL);
+}
+
+
 static double   monotonicSeconds( void)
 {
    struct timespec   ts;
@@ -91,19 +124,19 @@ static void   sleepUntilWallClockTime( double deadline)
    double            delay;
    struct timespec   ts;
 
-   for(;;)
-   {
-      delay = deadline - monotonicSeconds();
-      if( delay <= 0.0)
-         return;
+   delay = deadline - monotonicSeconds();
+   if( delay <= 0.0)
+      return;
 
-      ts.tv_sec  = (time_t) delay;
-      ts.tv_nsec = (long) ((delay - (double) ts.tv_sec) * 1000000000.0);
-      if( ! nanosleep( &ts, NULL))
-         return;
-      if( errno != EINTR)
-         return;
-   }
+   ts.tv_sec  = (time_t) delay;
+   ts.tv_nsec = (long) ((delay - (double) ts.tv_sec) * 1000000000.0);
+
+   //
+   // a signal ends the wait instead of being slept through, so the loop sees
+   // it immediately. Returning early does not shift the pacing, because the
+   // deadline is recomputed from the start time on the next frame.
+   //
+   nanosleep( &ts, NULL);
 }
 
 
@@ -184,6 +217,9 @@ static void   usage( char *argv0)
       "of the written file (0 when nothing was written).\n"
       "\n"
       "An option that takes a value accepts \"--width 800\" and \"--width=800\".\n"
+      "\n"
+      "Ctrl-C and SIGTERM stop a run like [control quit]: the movie is\n"
+      "finalized and the summary is written.\n"
       "\n"
       "exit codes:\n"
       "   0  the run did what was asked\n"
@@ -720,6 +756,12 @@ int   main( int argc, char *argv[])
    [[layer control] setClearsFramebuffer:arguments.clearsFramebuffer];
 
    //
+   // installed before the first frame, so a run that is interrupted during a
+   // long first render still ends through the normal path
+   //
+   installStopSignalHandlers();
+
+   //
    // Frame n is due at start + n / fps, measured on the monotonic clock and
    // not counted with a sleep per frame. This makes a run take the time the
    // movie claims it does, and makes `time` (frame / fps, which the scripts
@@ -732,7 +774,7 @@ int   main( int argc, char *argv[])
    startTime = monotonicSeconds();
    for( frameCount = arguments.startFrame; ; ++frameCount)
    {
-      if( [[layer control] quitRequested] || [layer outputError])
+      if( [[layer control] quitRequested] || [layer outputError] || stopSignal)
          break;
 
       //
@@ -772,6 +814,16 @@ int   main( int argc, char *argv[])
          break;
       }
    }
+
+   //
+   // An interrupted run says so, because the summary line alone does not tell
+   // a stopped movie from one that reached its --frames. It is not an error:
+   // the destination is finalized below like on any other stop.
+   //
+   if( stopSignal)
+      fprintf( stderr,
+               "MulleUIVideoGenerator: signal %d, stopping\n",
+               (int) stopSignal);
 
    //
    // the snapshot is written here and not per frame, so that `--frames n`

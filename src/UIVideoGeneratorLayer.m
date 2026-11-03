@@ -259,6 +259,12 @@ static long long   timestampOfFileUTF8String( char *s)
 {
    BOOL   rval;
 
+   //
+   // the stream owns two threads and they must be joined before the process
+   // exits, or the Objective-C runtime waits for them during its shutdown
+   //
+   [_stream finish];
+
    if( ! _writer)
       return( ! _outputError);
 
@@ -306,8 +312,9 @@ static long long   timestampOfFileUTF8String( char *s)
 
 
 //
-// The live view of a frame: the same screenshot the movie takes, encoded as
-// one JPEG by the stream and handed to every viewer that keeps up.
+// The live view of a frame: the same screenshot the movie takes, handed to the
+// stream's encoder thread. This returns once the bitmap is queued, so the
+// render loop is never held up by a JPEG that a viewer would have skipped.
 //
 - (BOOL) streamFrameInContext:(CGContext *) context
 {
@@ -321,8 +328,11 @@ static long long   timestampOfFileUTF8String( char *s)
       return( NO);
    }
 
+   //
+   // the stream owns the bitmap from here on: it may drop the frame when the
+   // encoder is behind, and it frees the screenshot either way
+   //
    rval = [_stream sendBitmap:bitmap];
-   CGBitmapDone( bitmap);
 
    if( ! rval)
       fprintf( stderr, "MulleUIVideoGenerator: could not encode a frame for the stream\n");
