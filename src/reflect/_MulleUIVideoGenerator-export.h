@@ -16,6 +16,7 @@
 #import "MulleUIVideoGenerator-version.h"
 #import "UIVideoGeneratorControl.h"
 #import "UIVideoGeneratorLayer.h"
+#import "UIVideoGeneratorStream.h"
 
 
 #endif

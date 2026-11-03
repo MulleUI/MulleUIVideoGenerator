@@ -37,6 +37,7 @@
 @class MulleJS;
 @class UIAVIMovieWriter;
 @class UIVideoGeneratorControl;
+@class UIVideoGeneratorStream;
 
 
 //
@@ -67,6 +68,7 @@
    char                     *_outputFileUTF8String;
    char                     *_snapshotFileUTF8String;
    UIAVIMovieWriter         *_writer;
+   UIVideoGeneratorStream   *_stream;
    MulleJS                  *_js;
    UIVideoGeneratorControl  *_control;
    NSUInteger               _renderFrame;
@@ -100,6 +102,13 @@
 // of their own.
 //
 - (BOOL) writeSnapshotInContext:(CGContext *) context;
+
+//
+// Serves every emitted frame as MJPEG on http://127.0.0.1:<port>/ instead of
+// writing it to a file. Send it once, before the first frame: the listener
+// lives as long as the layer. Returns NO when the port could not be bound.
+//
+- (BOOL) startStreamOnPort:(NSUInteger) port;
 
 // finalizes the movie, safe to send more than once. Returns NO when the movie
 // could not be opened, written or finalized, which -outputError reports too.

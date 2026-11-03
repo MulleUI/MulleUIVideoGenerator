@@ -57,5 +57,6 @@ set( PUBLIC_HEADERS
 src/MulleUIVideoGenerator-version.h
 src/UIVideoGeneratorControl.h
 src/UIVideoGeneratorLayer.h
+src/UIVideoGeneratorStream.h
 )
 

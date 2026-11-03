@@ -37,6 +37,7 @@
 #import "UIVideoGeneratorLayer.h"
 
 #import "UIVideoGeneratorControl.h"
+#import "UIVideoGeneratorStream.h"
 
 #import "import-private.h"
 
@@ -92,6 +93,7 @@ static long long   timestampOfFileUTF8String( char *s)
    MulleObjCObjectSetDuplicatedUTF8String( self, &_setupScriptUTF8String, NULL);
    MulleObjCObjectSetDuplicatedUTF8String( self, &_outputFileUTF8String, NULL);
    MulleObjCObjectSetDuplicatedUTF8String( self, &_snapshotFileUTF8String, NULL);
+   [_stream release];
    [_js release];
    [_control release];
    [super dealloc];
@@ -243,6 +245,16 @@ static long long   timestampOfFileUTF8String( char *s)
 }
 
 
+- (BOOL) startStreamOnPort:(NSUInteger) port
+{
+   if( _stream)
+      return( YES);
+
+   _stream = [[UIVideoGeneratorStream streamWithPort:port] retain];
+   return( _stream != NULL);
+}
+
+
 - (BOOL) closeOutput
 {
    BOOL   rval;
@@ -294,6 +306,31 @@ static long long   timestampOfFileUTF8String( char *s)
 
 
 //
+// The live view of a frame: the same screenshot the movie takes, encoded as
+// one JPEG by the stream and handed to every viewer that keeps up.
+//
+- (BOOL) streamFrameInContext:(CGContext *) context
+{
+   struct CGBitmap   bitmap;
+   BOOL              rval;
+
+   bitmap = [self screenshotInContext:context];
+   if( CGBitmapIsNull( bitmap))
+   {
+      fprintf( stderr, "MulleUIVideoGenerator: empty bitmap, no frame sent\n");
+      return( NO);
+   }
+
+   rval = [_stream sendBitmap:bitmap];
+   CGBitmapDone( bitmap);
+
+   if( ! rval)
+      fprintf( stderr, "MulleUIVideoGenerator: could not encode a frame for the stream\n");
+   return( rval);
+}
+
+
+//
 // Returns NO when a frame that should be part of the movie could not be
 // written. Having no output file at all is not a failure, there is just
 // nothing to do.
@@ -306,6 +343,9 @@ static long long   timestampOfFileUTF8String( char *s)
 
    if( _snapshotFileUTF8String)
       return( YES);
+
+   if( _stream)
+      return( [self streamFrameInContext:context]);
 
    if( ! _outputFileUTF8String)
       return( YES);

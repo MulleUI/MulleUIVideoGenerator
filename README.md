@@ -49,6 +49,9 @@ MulleUIVideoGenerator [options] <frame-script.js>
    --output <file>   write the emitted frames to an AVI movie (MJPEG)
    --snapshot <file> write the last drawn frame to a PNG instead of a
                      movie, and draw one frame (--frames n draws n)
+   --serve           serve the emitted frames as an MJPEG stream on
+                     http://127.0.0.1:8088/ for a browser to watch
+   --serve-port <n>  the port --serve listens on (default 8088)
    --headless        accepted and ignored, the generator always renders on
                      the CPU
    --version         print the version and exit
@@ -76,6 +79,33 @@ frames):
 mulle-sde run -- --setup demo/setup.js --unpaced --frames 5 --fps 10 \
                  --width 480 --height 360 --output anim5.avi demo/anim5.js
 ```
+
+## Live streaming
+
+`--serve` turns the generator into an MJPEG server instead of a file writer:
+
+``` sh
+mulle-sde run -- --serve demo/frame.js
+# then open http://127.0.0.1:8088/
+```
+
+The response is a `multipart/x-mixed-replace` stream of one JPEG per emitted
+frame, which a browser displays as a live image, and which VLC, `ffplay` and
+`ffmpeg -i http://127.0.0.1:8088/` accept as a video source. The JPEG comes
+from the same encoder as a movie frame, so the live picture and an `--output`
+recording of the same script agree pixel for pixel.
+
+`--serve-port <n>` picks the port, `--serve` defaults to 8088. The listener is
+loopback only and has no authentication, because a generator is a developer
+tool and not a service. The stream is a destination like `--output` and
+`--snapshot`, so those three cannot be combined, and a served run writes no
+file: the summary line reports `bytes=0`.
+
+Frames are not queued for a slow viewer. Every viewer has one frame in flight;
+a viewer that has not finished it is skipped until it has, so the render loop
+never waits for a browser and a viewer sees the newest frame instead of a
+backlog. A viewer that closes its connection is not an error, and more than
+eight simultaneous viewers are simply not accepted.
 
 ## The frame script
 
@@ -452,7 +482,7 @@ frames=1 emitted=1 errors=0 bytes=155
 | `0`  | the run did what was asked                                        |
 | `1`  | usage error, nothing was rendered                                 |
 | `2`  | a script error stopped the run (`--strict`)                       |
-| `3`  | the movie or the image could not be opened, written or finalized, or `--output` produced no frame |
+| `3`  | the movie, image or stream could not be opened, written or finalized, or `--output` produced no frame |
 
 An IO failure exits `3` even when `--strict` tripped as well, because a missing
 or truncated file is the failure a caller has to act on. Script errors without

@@ -13,5 +13,6 @@ endif()
 set( SOURCES
 src/UIVideoGeneratorControl.m
 src/UIVideoGeneratorLayer.m
+src/UIVideoGeneratorStream.m
 src/main.m
 )

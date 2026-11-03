@@ -1,0 +1,6 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# --serve starts the MJPEG listener and --frames 1 ends the run after one
+# emitted frame. No viewer has to connect: the test pins that the listener
+# binds, that the run ends by itself and that the summary stays quiet.
+--frame frame.js --frames 1 --width 32 --height 24 --unpaced --serve-port 18488

@@ -127,8 +127,9 @@ static void   usage( char *argv0)
       "usage: %s [options] <frame-script.js>\n"
       "\n"
       "Draws a MulleJS script onto a bitmap canvas, one script run per frame.\n"
-      "It renders on the CPU, without a window: every emitted frame goes into\n"
-      "the AVI movie named by --output and nothing is displayed.\n"
+      "It renders on the CPU, without a window. A run writes an AVI movie\n"
+      "(--output), one PNG (--snapshot) or an MJPEG stream (--serve) and\n"
+      "displays nothing.\n"
       "\n"
       "options:\n"
       "   --frame <file>    frame script (same as the positional argument)\n"
@@ -155,6 +156,9 @@ static void   usage( char *argv0)
       "   --output <file>   write the emitted frames to an AVI movie (MJPEG)\n"
       "   --snapshot <file> write the last drawn frame to a PNG instead of a\n"
       "                     movie, and draw one frame (--frames n draws n)\n"
+      "   --serve           serve the emitted frames as an MJPEG stream on\n"
+      "                     http://127.0.0.1:8088/ for a browser to watch\n"
+      "   --serve-port <n>  the port --serve listens on (default 8088)\n"
       "   --headless        accepted and ignored, the generator always renders\n"
       "                     on the CPU\n"
       "   --version         print the version and exit\n"
@@ -185,8 +189,8 @@ static void   usage( char *argv0)
       "   0  the run did what was asked\n"
       "   1  a usage error, nothing was rendered\n"
       "   2  a script error stopped the run (--strict)\n"
-      "   3  the movie or the image could not be opened, written or finalized,\n"
-      "      or --output produced no frame at all\n"
+      "   3  the movie, image or stream could not be opened, written or\n"
+      "      finalized, or --output produced no frame at all\n"
       "\n"
       "An IO failure exits 3 even when --strict also tripped: the file is the\n"
       "failure a caller can act on.\n",
@@ -290,10 +294,12 @@ struct arguments
    unsigned long  renderLimit;
    unsigned long  startFrame;
    unsigned long  randomSeed;
+   unsigned long  servePort;
    BOOL           randomSeedGiven;
    BOOL           paced;
    BOOL           strict;
    BOOL           clearsFramebuffer;
+   BOOL           serve;
 };
 
 
@@ -436,6 +442,32 @@ static BOOL   handleStrict( struct arguments *arguments, char *argument)
 }
 
 
+static BOOL   handleServe( struct arguments *arguments, char *argument)
+{
+   arguments->serve = YES;
+   return( YES);
+}
+
+
+//
+// Port 0 would let the kernel pick one, but then the URL printed at the start
+// of the run would be a lie, so only the usable range is accepted.
+//
+static BOOL   handleServePort( struct arguments *arguments, char *argument)
+{
+   unsigned long   port;
+
+   if( ! parseUnsignedLong( argument, &port) || port < 1 || port > 65535)
+   {
+      fprintf( stderr, "MulleUIVideoGenerator: invalid port \"%s\"\n", argument);
+      return( NO);
+   }
+   arguments->serve     = YES;
+   arguments->servePort = port;
+   return( YES);
+}
+
+
 //
 // One list, so that "takes an argument" and the handler can not get out of
 // step: forgetting an option in a second list used to turn "--option value"
@@ -457,6 +489,8 @@ static struct option   optionTable[] =
    { "--strict",        NO,  handleStrict },
    { "--output",        YES, handleOutputFile },
    { "--snapshot",      YES, handleSnapshotFile },
+   { "--serve",         NO,  handleServe },
+   { "--serve-port",    YES, handleServePort },
 
    //
    // the generator is always headless. The option is kept, so that command
@@ -507,9 +541,11 @@ int   main( int argc, char *argv[])
    arguments.startFrame        = 0;
    arguments.randomSeed        = 0;
    arguments.randomSeedGiven   = NO;
+   arguments.servePort         = 8088;
    arguments.paced             = YES;
    arguments.strict            = NO;
    arguments.clearsFramebuffer = YES;
+   arguments.serve             = NO;
    strictFailure               = NO;
 
    for( i = 1; i < argc; i++)
@@ -611,6 +647,16 @@ int   main( int argc, char *argv[])
    }
 
    //
+   // the stream is a destination too, so a run writes a movie, an image or a
+   // live view and never two of them
+   //
+   if( arguments.serve && (arguments.snapshotFile || arguments.outputFile))
+   {
+      fprintf( stderr, "MulleUIVideoGenerator: --serve can not be combined with --output or --snapshot\n");
+      return( MulleUIVideoGeneratorExitUsage);
+   }
+
+   //
    // a snapshot is a still image, so one frame is enough. A script that needs
    // a few frames to build up state (a trail, for example) passes --frames n
    // and the PNG holds the frame that was drawn last.
@@ -658,6 +704,18 @@ int   main( int argc, char *argv[])
    [layer setSnapshotFileUTF8String:arguments.snapshotFile];
    [layer setFrameRateHz:arguments.frameRateHz];
    [layer setStartFrame:(NSUInteger) arguments.startFrame];
+
+   if( arguments.serve && ! [layer startStreamOnPort:arguments.servePort])
+      return( MulleUIVideoGeneratorExitIO);
+
+   //
+   // before the first frame, so the URL is there in time for a viewer that
+   // starts at the same moment as the run
+   //
+   if( arguments.serve)
+      fprintf( stderr,
+               "MulleUIVideoGenerator: serving on http://127.0.0.1:%lu/\n",
+               arguments.servePort);
 
    [[layer control] setClearsFramebuffer:arguments.clearsFramebuffer];
 
