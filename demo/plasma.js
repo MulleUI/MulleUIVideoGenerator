@@ -3,8 +3,8 @@
 //
 // The plasma is a coarse grid of filled cells: four sine waves summed per cell
 // and quantised into a palette that is rebuilt on every frame, so the hue
-// drifts. Per-pixel work would need putImageData, which this canvas does not
-// have, and a cell grid leaves plenty of the frame time for the text.
+// drifts. A cell grid and not putImageData: a per-pixel loop in the script
+// costs more than the cells and would eat the frame time the text needs.
 //
 // The text is typed out char by char at a fixed rate. Every line is drawn on
 // its own, which is what lets the caret sit exactly where the next character

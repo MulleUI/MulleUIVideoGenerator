@@ -39,6 +39,7 @@
 
 #include <assert.h>
 #include <errno.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -125,16 +126,16 @@ static void   usage( char *argv0)
    fprintf( stderr,
       "usage: %s [options] <frame-script.js>\n"
       "\n"
-      "Draws a MulleJS script into a Cairo bitmap, one script run per frame.\n"
-      "There is no window: every emitted frame goes into the AVI movie named\n"
-      "by --output and nothing is displayed.\n"
+      "Draws a MulleJS script onto a bitmap canvas, one script run per frame.\n"
+      "It renders on the CPU, without a window: every emitted frame goes into\n"
+      "the AVI movie named by --output and nothing is displayed.\n"
       "\n"
       "options:\n"
       "   --frame <file>    frame script (same as the positional argument)\n"
       "   --setup <file>    script run once before the first frame and\n"
       "                     re-run whenever the file changes\n"
-      "   --width <px>      canvas width (default 800)\n"
-      "   --height <px>     canvas height (default 600)\n"
+      "   --width <px>      canvas width in whole pixels (default 800)\n"
+      "   --height <px>     canvas height in whole pixels (default 600)\n"
       "   --fps <hz>        frame rate, and the rate at which frames are\n"
       "                     actually drawn (default 30)\n"
       "   --unpaced         draw as fast as the machine allows instead of in\n"
@@ -155,7 +156,7 @@ static void   usage( char *argv0)
       "   --snapshot <file> write the last drawn frame to a PNG instead of a\n"
       "                     movie, and draw one frame (--frames n draws n)\n"
       "   --headless        accepted and ignored, the generator always renders\n"
-      "                     on the CPU with Cairo\n"
+      "                     on the CPU\n"
       "   --version         print the version and exit\n"
       "   --help            this text\n"
       "\n"
@@ -184,7 +185,8 @@ static void   usage( char *argv0)
       "   0  the run did what was asked\n"
       "   1  a usage error, nothing was rendered\n"
       "   2  a script error stopped the run (--strict)\n"
-      "   3  the movie or the image could not be opened, written or finalized\n"
+      "   3  the movie or the image could not be opened, written or finalized,\n"
+      "      or --output produced no frame at all\n"
       "\n"
       "An IO failure exits 3 even when --strict also tripped: the file is the\n"
       "failure a caller can act on.\n",
@@ -220,11 +222,22 @@ static BOOL   parseUnsignedLong( char *s, unsigned long *value)
 }
 
 
+//
+// A canvas is described in points, but it is rendered into a pixel buffer and
+// a buffer only holds whole pixels. Rounding here, once, keeps the `width` the
+// script sees, the context size and the movie size the same number; without it
+// "--width 800.5" produced an 800 pixel movie and an 800.5 point canvas, with
+// the right edge clipped.
+//
 static BOOL   parseDimension( char *s, double *value)
 {
    double   d;
 
-   if( ! parseDouble( s, &d) || d <= 0.0)
+   if( ! parseDouble( s, &d))
+      return( NO);
+
+   d = round( d);
+   if( d < 1.0)
       return( NO);
 
    *value = d;
@@ -260,52 +273,244 @@ static BOOL   flagGivenArgument( char *option, char *argument)
 }
 
 
+//
+// Everything the command line can set. The handlers below write into it, so
+// that an option is described once, in optionTable, and nowhere else.
+//
+struct arguments
+{
+   char           *frameScript;
+   char           *setupScript;
+   char           *outputFile;
+   char           *snapshotFile;
+   double         frameRateHz;
+   double         height;
+   double         width;
+   unsigned long  frameLimit;
+   unsigned long  renderLimit;
+   unsigned long  startFrame;
+   unsigned long  randomSeed;
+   BOOL           randomSeedGiven;
+   BOOL           paced;
+   BOOL           strict;
+   BOOL           clearsFramebuffer;
+};
+
+
+typedef BOOL   optionHandler_t( struct arguments *arguments,
+                                char *argument);
+
+
+struct option
+{
+   char              *name;
+   BOOL              takesArgument;
+   optionHandler_t   *handler;   // NULL accepts the option and does nothing
+};
+
+
+static BOOL   handleFrameScript( struct arguments *arguments, char *argument)
+{
+   arguments->frameScript = argument;
+   return( YES);
+}
+
+
+static BOOL   handleSetupScript( struct arguments *arguments, char *argument)
+{
+   arguments->setupScript = argument;
+   return( YES);
+}
+
+
+static BOOL   handleOutputFile( struct arguments *arguments, char *argument)
+{
+   arguments->outputFile = argument;
+   return( YES);
+}
+
+
+static BOOL   handleSnapshotFile( struct arguments *arguments, char *argument)
+{
+   arguments->snapshotFile = argument;
+   return( YES);
+}
+
+
+static BOOL   handleWidth( struct arguments *arguments, char *argument)
+{
+   if( ! parseDimension( argument, &arguments->width))
+   {
+      fprintf( stderr, "MulleUIVideoGenerator: invalid width \"%s\"\n", argument);
+      return( NO);
+   }
+   return( YES);
+}
+
+
+static BOOL   handleHeight( struct arguments *arguments, char *argument)
+{
+   if( ! parseDimension( argument, &arguments->height))
+   {
+      fprintf( stderr, "MulleUIVideoGenerator: invalid height \"%s\"\n", argument);
+      return( NO);
+   }
+   return( YES);
+}
+
+
+static BOOL   handleFrameRate( struct arguments *arguments, char *argument)
+{
+   if( ! parseFrameRate( argument, &arguments->frameRateHz))
+   {
+      fprintf( stderr, "MulleUIVideoGenerator: invalid fps \"%s\"\n", argument);
+      return( NO);
+   }
+   return( YES);
+}
+
+
+static BOOL   handleFrameLimit( struct arguments *arguments, char *argument)
+{
+   if( ! parseUnsignedLong( argument, &arguments->frameLimit))
+   {
+      fprintf( stderr, "MulleUIVideoGenerator: invalid frame count \"%s\"\n", argument);
+      return( NO);
+   }
+   return( YES);
+}
+
+
+static BOOL   handleRenderLimit( struct arguments *arguments, char *argument)
+{
+   if( ! parseUnsignedLong( argument, &arguments->renderLimit))
+   {
+      fprintf( stderr, "MulleUIVideoGenerator: invalid frame count \"%s\"\n", argument);
+      return( NO);
+   }
+   return( YES);
+}
+
+
+static BOOL   handleStartFrame( struct arguments *arguments, char *argument)
+{
+   if( ! parseUnsignedLong( argument, &arguments->startFrame))
+   {
+      fprintf( stderr, "MulleUIVideoGenerator: invalid start frame \"%s\"\n", argument);
+      return( NO);
+   }
+   return( YES);
+}
+
+
+static BOOL   handleSeed( struct arguments *arguments, char *argument)
+{
+   if( ! parseUnsignedLong( argument, &arguments->randomSeed))
+   {
+      fprintf( stderr, "MulleUIVideoGenerator: invalid seed \"%s\"\n", argument);
+      return( NO);
+   }
+   arguments->randomSeedGiven = YES;
+   return( YES);
+}
+
+
+static BOOL   handleUnpaced( struct arguments *arguments, char *argument)
+{
+   arguments->paced = NO;
+   return( YES);
+}
+
+
+static BOOL   handleNoClear( struct arguments *arguments, char *argument)
+{
+   arguments->clearsFramebuffer = NO;
+   return( YES);
+}
+
+
+static BOOL   handleStrict( struct arguments *arguments, char *argument)
+{
+   arguments->strict = YES;
+   return( YES);
+}
+
+
+//
+// One list, so that "takes an argument" and the handler can not get out of
+// step: forgetting an option in a second list used to turn "--option value"
+// into a positional frame script.
+//
+static struct option   optionTable[] =
+{
+   { "--frame",         YES, handleFrameScript },
+   { "--setup",         YES, handleSetupScript },
+   { "--width",         YES, handleWidth },
+   { "--height",        YES, handleHeight },
+   { "--fps",           YES, handleFrameRate },
+   { "--unpaced",       NO,  handleUnpaced },
+   { "--no-clear",      NO,  handleNoClear },
+   { "--frames",        YES, handleFrameLimit },
+   { "--render-frames", YES, handleRenderLimit },
+   { "--start-frame",   YES, handleStartFrame },
+   { "--seed",          YES, handleSeed },
+   { "--strict",        NO,  handleStrict },
+   { "--output",        YES, handleOutputFile },
+   { "--snapshot",      YES, handleSnapshotFile },
+
+   //
+   // the generator is always headless. The option is kept, so that command
+   // lines written for the windowed version still work.
+   //
+   { "--headless",      NO,  NULL },
+};
+
+
+static struct option   *findOption( char *name)
+{
+   NSUInteger   i;
+
+   for( i = 0; i < sizeof( optionTable) / sizeof( optionTable[ 0]); i++)
+      if( ! strcmp( optionTable[ i].name, name))
+         return( &optionTable[ i]);
+   return( NULL);
+}
+
+
 int   main( int argc, char *argv[])
 {
-   CGCairoBitmapContext     *context;
+   CGCairoBitmapContext     *cairoContext;
+   CGContext                *context;
    char                     *argument;
    char                     *equals;
-   char                     *frameScript;
    char                     *option;
-   char                     *outputFile;
-   char                     *setupScript;
-   char                     *snapshotFile;
-   BOOL                     clearsFramebuffer;
    BOOL                     outputOK;
-   BOOL                     paced;
    BOOL                     snapshotOK;
-   BOOL                     strict;
    BOOL                     strictFailure;
    CGRect                   canvas;
-   double                   frameRateHz;
-   double                   height;
    double                   startTime;
-   double                   width;
    NSUInteger               i;
+   struct arguments         arguments;
+   struct option            *info;
    unsigned long            frameCount;
-   unsigned long            frameLimit;
-   unsigned long            renderLimit;
-   unsigned long            startFrame;
-   unsigned long            randomSeed;
-   BOOL                     randomSeedGiven;
    UIVideoGeneratorLayer    *layer;
 
-   frameScript  = NULL;
-   setupScript  = NULL;
-   outputFile   = NULL;
-   snapshotFile = NULL;
-   frameRateHz  = 30.0;
-   height       = 600.0;
-   width        = 800.0;
-   frameLimit        = 0;
-   renderLimit       = 0;
-   startFrame        = 0;
-   randomSeed        = 0;
-   randomSeedGiven   = NO;
-   paced             = YES;
-   strict            = NO;
-   strictFailure     = NO;
-   clearsFramebuffer = YES;
+   arguments.frameScript       = NULL;
+   arguments.setupScript       = NULL;
+   arguments.outputFile        = NULL;
+   arguments.snapshotFile      = NULL;
+   arguments.frameRateHz       = 30.0;
+   arguments.height            = 600.0;
+   arguments.width             = 800.0;
+   arguments.frameLimit        = 0;
+   arguments.renderLimit       = 0;
+   arguments.startFrame        = 0;
+   arguments.randomSeed        = 0;
+   arguments.randomSeedGiven   = NO;
+   arguments.paced             = YES;
+   arguments.strict            = NO;
+   arguments.clearsFramebuffer = YES;
+   strictFailure               = NO;
 
    for( i = 1; i < argc; i++)
    {
@@ -328,6 +533,10 @@ int   main( int argc, char *argv[])
          }
       }
 
+      //
+      // these two answer immediately instead of filling in a value, so they
+      // are the only options outside the table
+      //
       if( ! strcmp( option, "--help"))
       {
          if( flagGivenArgument( option, argument))
@@ -346,50 +555,17 @@ int   main( int argc, char *argv[])
          return( MulleUIVideoGeneratorExitOK);
       }
 
-      //
-      // the generator is always headless. The option is kept, so that command
-      // lines written for the windowed version still work.
-      //
-      if( ! strcmp( option, "--headless"))
+      info = findOption( option);
+      if( ! info)
       {
-         if( flagGivenArgument( option, argument))
+         if( option[ 0] == '-')
+         {
+            fprintf( stderr, "MulleUIVideoGenerator: unknown option \"%s\"\n", option);
+            usage( argv[ 0]);
             return( MulleUIVideoGeneratorExitUsage);
-         continue;
-      }
+         }
 
-      //
-      // a batch run has nothing watching it, so the real time pacing is pure
-      // delay there
-      //
-      if( ! strcmp( option, "--unpaced"))
-      {
-         if( flagGivenArgument( option, argument))
-            return( MulleUIVideoGeneratorExitUsage);
-         paced = NO;
-         continue;
-      }
-
-      //
-      // the canvas is cleared before every frame by default. This keeps the
-      // previous frame instead, so drawing accumulates into a trail.
-      //
-      if( ! strcmp( option, "--no-clear"))
-      {
-         if( flagGivenArgument( option, argument))
-            return( MulleUIVideoGeneratorExitUsage);
-         clearsFramebuffer = NO;
-         continue;
-      }
-
-      //
-      // a batch run has nothing watching it that could notice a throwing
-      // script, so it turns the first error into a stop
-      //
-      if( ! strcmp( option, "--strict"))
-      {
-         if( flagGivenArgument( option, argument))
-            return( MulleUIVideoGeneratorExitUsage);
-         strict = YES;
+         arguments.frameScript = option;
          continue;
       }
 
@@ -397,17 +573,7 @@ int   main( int argc, char *argv[])
       // an option that takes a value: either the "=" spelling above or the
       // next argv, which is why the index advances here and only here.
       //
-      if( ! strcmp( option, "--frame") ||
-          ! strcmp( option, "--setup") ||
-          ! strcmp( option, "--width") ||
-          ! strcmp( option, "--height") ||
-          ! strcmp( option, "--fps") ||
-          ! strcmp( option, "--frames") ||
-          ! strcmp( option, "--render-frames") ||
-          ! strcmp( option, "--start-frame") ||
-          ! strcmp( option, "--seed") ||
-          ! strcmp( option, "--output") ||
-          ! strcmp( option, "--snapshot"))
+      if( info->takesArgument)
       {
          if( ! argument)
          {
@@ -419,113 +585,17 @@ int   main( int argc, char *argv[])
             argument = argv[ i];
          }
       }
-
-      if( ! strcmp( option, "--frame"))
+      else
       {
-         frameScript = argument;
-         continue;
-      }
-
-      if( ! strcmp( option, "--setup"))
-      {
-         setupScript = argument;
-         continue;
-      }
-
-      if( ! strcmp( option, "--output"))
-      {
-         outputFile = argument;
-         continue;
-      }
-
-      if( ! strcmp( option, "--snapshot"))
-      {
-         snapshotFile = argument;
-         continue;
-      }
-
-      if( ! strcmp( option, "--width"))
-      {
-         if( ! parseDimension( argument, &width))
-         {
-            fprintf( stderr, "MulleUIVideoGenerator: invalid width \"%s\"\n", argument);
+         if( flagGivenArgument( option, argument))
             return( MulleUIVideoGeneratorExitUsage);
-         }
-         continue;
       }
 
-      if( ! strcmp( option, "--height"))
-      {
-         if( ! parseDimension( argument, &height))
-         {
-            fprintf( stderr, "MulleUIVideoGenerator: invalid height \"%s\"\n", argument);
-            return( MulleUIVideoGeneratorExitUsage);
-         }
-         continue;
-      }
-
-      if( ! strcmp( option, "--fps"))
-      {
-         if( ! parseFrameRate( argument, &frameRateHz))
-         {
-            fprintf( stderr, "MulleUIVideoGenerator: invalid fps \"%s\"\n", argument);
-            return( MulleUIVideoGeneratorExitUsage);
-         }
-         continue;
-      }
-
-      if( ! strcmp( option, "--frames"))
-      {
-         if( ! parseUnsignedLong( argument, &frameLimit))
-         {
-            fprintf( stderr, "MulleUIVideoGenerator: invalid frame count \"%s\"\n", argument);
-            return( MulleUIVideoGeneratorExitUsage);
-         }
-         continue;
-      }
-
-      if( ! strcmp( option, "--render-frames"))
-      {
-         if( ! parseUnsignedLong( argument, &renderLimit))
-         {
-            fprintf( stderr, "MulleUIVideoGenerator: invalid frame count \"%s\"\n", argument);
-            return( MulleUIVideoGeneratorExitUsage);
-         }
-         continue;
-      }
-
-      if( ! strcmp( option, "--start-frame"))
-      {
-         if( ! parseUnsignedLong( argument, &startFrame))
-         {
-            fprintf( stderr, "MulleUIVideoGenerator: invalid start frame \"%s\"\n", argument);
-            return( MulleUIVideoGeneratorExitUsage);
-         }
-         continue;
-      }
-
-      if( ! strcmp( option, "--seed"))
-      {
-         if( ! parseUnsignedLong( argument, &randomSeed))
-         {
-            fprintf( stderr, "MulleUIVideoGenerator: invalid seed \"%s\"\n", argument);
-            return( MulleUIVideoGeneratorExitUsage);
-         }
-         randomSeedGiven = YES;
-         continue;
-      }
-
-      if( option[ 0] == '-')
-      {
-         fprintf( stderr, "MulleUIVideoGenerator: unknown option \"%s\"\n", option);
-         usage( argv[ 0]);
+      if( info->handler && ! info->handler( &arguments, argument))
          return( MulleUIVideoGeneratorExitUsage);
-      }
-
-      frameScript = option;
    }
 
-   if( ! frameScript)
+   if( ! arguments.frameScript)
    {
       usage( argv[ 0]);
       return( MulleUIVideoGeneratorExitUsage);
@@ -534,7 +604,7 @@ int   main( int argc, char *argv[])
    //
    // one destination, so that it is never ambiguous which one a run wrote
    //
-   if( snapshotFile && outputFile)
+   if( arguments.snapshotFile && arguments.outputFile)
    {
       fprintf( stderr, "MulleUIVideoGenerator: --snapshot and --output can not be combined\n");
       return( MulleUIVideoGeneratorExitUsage);
@@ -545,8 +615,8 @@ int   main( int argc, char *argv[])
    // a few frames to build up state (a trail, for example) passes --frames n
    // and the PNG holds the frame that was drawn last.
    //
-   if( snapshotFile && ! frameLimit)
-      frameLimit = 1;
+   if( arguments.snapshotFile && ! arguments.frameLimit)
+      arguments.frameLimit = 1;
 
    //
    // Seeded before the first script runs, so that a demo that draws with
@@ -554,8 +624,8 @@ int   main( int argc, char *argv[])
    // Math.random call seeds itself from the clock, which is the old behaviour
    // for a demo that wants variety.
    //
-   if( randomSeedGiven)
-      [MulleJS setRandomSeed:(unsigned long long) randomSeed];
+   if( arguments.randomSeedGiven)
+      [MulleJS setRandomSeed:(unsigned long long) arguments.randomSeed];
 
    //
    // No window, no UIApplication, no GL: the Cairo context rasterizes on the
@@ -563,24 +633,33 @@ int   main( int argc, char *argv[])
    // NanoVG. A frame needs far less than its slice of a second, so the pacing
    // below mostly sleeps.
    //
-   context = [CGCairoBitmapContext contextWithPixelSize:CGPixelSizeMake( width, height)
-                                         nameUTF8String:"MulleUIVideoGenerator"];
-   if( ! context)
+   cairoContext = [CGCairoBitmapContext contextWithPixelSize:CGPixelSizeMake( arguments.width,
+                                                                          arguments.height)
+                                              nameUTF8String:"MulleUIVideoGenerator"];
+   if( ! cairoContext)
    {
-      fprintf( stderr, "MulleUIVideoGenerator: could not create a Cairo context\n");
+      fprintf( stderr, "MulleUIVideoGenerator: could not create a render context\n");
       return( MulleUIVideoGeneratorExitIO);
    }
 
-   canvas = CGRectMake( 0.0, 0.0, width, height);
-   layer  = [UIVideoGeneratorLayer layerWithFrame:canvas];
-   [layer setFrameScriptUTF8String:frameScript];
-   [layer setSetupScriptUTF8String:setupScript];
-   [layer setOutputFileUTF8String:outputFile];
-   [layer setSnapshotFileUTF8String:snapshotFile];
-   [layer setFrameRateHz:frameRateHz];
-   [layer setStartFrame:(NSUInteger) startFrame];
+   //
+   // The backend is named once, in the factory call above. Everything from
+   // here on talks to the generic CGContext API - clearing, screenshots and
+   // the movie writer included - so replacing the context with a window or
+   // NanoVG one would not touch the render loop.
+   //
+   context = cairoContext;
 
-   [[layer control] setClearsFramebuffer:clearsFramebuffer];
+   canvas = CGRectMake( 0.0, 0.0, arguments.width, arguments.height);
+   layer  = [UIVideoGeneratorLayer layerWithFrame:canvas];
+   [layer setFrameScriptUTF8String:arguments.frameScript];
+   [layer setSetupScriptUTF8String:arguments.setupScript];
+   [layer setOutputFileUTF8String:arguments.outputFile];
+   [layer setSnapshotFileUTF8String:arguments.snapshotFile];
+   [layer setFrameRateHz:arguments.frameRateHz];
+   [layer setStartFrame:(NSUInteger) arguments.startFrame];
+
+   [[layer control] setClearsFramebuffer:arguments.clearsFramebuffer];
 
    //
    // Frame n is due at start + n / fps, measured on the monotonic clock and
@@ -593,7 +672,7 @@ int   main( int argc, char *argv[])
    // turns the pacing off.
    //
    startTime = monotonicSeconds();
-   for( frameCount = startFrame; ; ++frameCount)
+   for( frameCount = arguments.startFrame; ; ++frameCount)
    {
       if( [[layer control] quitRequested] || [layer outputError])
          break;
@@ -604,30 +683,31 @@ int   main( int argc, char *argv[])
       // drawn frames, which is the only limit a script that holds everything
       // can ever reach.
       //
-      if( frameLimit &&
-          ( snapshotFile
-            ? [layer drawnFrames] >= (NSUInteger) frameLimit
-            : [layer emittedFrames] >= (NSUInteger) frameLimit))
+      if( arguments.frameLimit &&
+          ( arguments.snapshotFile
+            ? [layer drawnFrames] >= (NSUInteger) arguments.frameLimit
+            : [layer emittedFrames] >= (NSUInteger) arguments.frameLimit))
          break;
 
-      if( renderLimit && [layer drawnFrames] >= (NSUInteger) renderLimit)
+      if( arguments.renderLimit &&
+          [layer drawnFrames] >= (NSUInteger) arguments.renderLimit)
          break;
 
       //
       // pacing is relative to the first drawn frame, so --start-frame does not
       // turn into a wait for all the frames before it
       //
-      if( paced)
+      if( arguments.paced)
          sleepUntilWallClockTime( startTime +
-                                  (double) (frameCount - startFrame) / frameRateHz);
+                                  (double) (frameCount - arguments.startFrame) /
+                                  arguments.frameRateHz);
 
       @autoreleasepool
       {
-         [layer renderFrameInContext:(CGContext *) context
-                              canvas:canvas];
+         [layer renderFrameInContext:context];
       }
 
-      if( strict && [layer scriptErrors])
+      if( arguments.strict && [layer scriptErrors])
       {
          fprintf( stderr, "MulleUIVideoGenerator: script error, stopping\n");
          strictFailure = YES;
@@ -656,6 +736,20 @@ int   main( int argc, char *argv[])
    outputOK = [layer closeOutput] && ! [layer outputError];
 
    //
+   // --output asks for a movie, and a run that emitted nothing has not written
+   // one. A script that holds every frame reaches --render-frames, not
+   // --frames, so this is the only place the mistake is visible: reporting
+   // success would let a batch render accept a file that is not there.
+   //
+   if( arguments.outputFile && ! [layer emittedFrames])
+   {
+      fprintf( stderr,
+               "MulleUIVideoGenerator: no emitted frame, no movie written to \"%s\"\n",
+               arguments.outputFile);
+      outputOK = NO;
+   }
+
+   //
    // One line, after the file is final, so that its size is the size of the
    // finished file. stderr, because stdout belongs to the script's print, and
    // after every run that reached the loop, so a failed run is readable too.
@@ -665,7 +759,9 @@ int   main( int argc, char *argv[])
             (unsigned long) [layer drawnFrames],
             (unsigned long) [layer emittedFrames],
             (unsigned long) [layer scriptErrors],
-            fileSizeUTF8String( snapshotFile ? snapshotFile : outputFile));
+            fileSizeUTF8String( arguments.snapshotFile
+                                ? arguments.snapshotFile
+                                : arguments.outputFile));
 
    //
    // The failure a caller can act on comes first: a file that is not there or

@@ -1,0 +1,7 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# --snapshot writes the frame the loop stopped on as a PNG, so one drawn frame
+# is enough. The seeded size and the fixed colours make the printed pixels
+# deterministic; frame.stderr pins that the image was written and how big it
+# is, frame.stdout pins the pixels the canvas held when it was written.
+--frame frame.js --frames 1 --width 64 --height 48 --fps 10 --unpaced --snapshot snapshot.png

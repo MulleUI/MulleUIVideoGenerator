@@ -1,0 +1,10 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# --no-clear keeps the canvas between frames, so three frames leave three
+# squares and the snapshot is the buildup, not the last frame. --snapshot counts
+# drawn frames, so --frames 3 renders all three.
+#
+# frame.stdout pins the trail: the first square is still there on frame 2 and the
+# gap between squares stays background. frame.stderr pins that the image was
+# written and how big it is.
+--frame frame.js --frames 3 --width 64 --height 48 --fps 10 --unpaced --no-clear --snapshot trail.png

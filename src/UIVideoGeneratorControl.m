@@ -121,12 +121,6 @@
 }
 
 
-- (NSUInteger) emittedFrames
-{
-   return( _emittedFrames);
-}
-
-
 //
 // One answer per frame: a one-shot request survives until the next frame and
 // is then forgotten, the automatic setting applies to every frame.
@@ -138,13 +132,6 @@
    flag            = _clearRequested || _clearsFramebuffer;
    _clearRequested = NO;
    return( flag);
-}
-
-
-// the layer counts, so that the script can not lie about progress
-- (void) noteEmittedFrame
-{
-   ++_emittedFrames;
 }
 
 @end

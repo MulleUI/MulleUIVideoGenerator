@@ -1,0 +1,6 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# The script scissors the canvas and never resets the clip. Frame 1 is cleared
+# before it runs, and that clear must wipe the whole canvas: `near` is inside
+# the stale scissor, `far` outside it.
+--frame frame.js --frames 2 --width 32 --height 24 --fps 10 --unpaced

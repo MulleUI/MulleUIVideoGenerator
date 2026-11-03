@@ -183,7 +183,7 @@ cgFill( ctx);
 | `cgArc( ctx, cx, cy, r, a0, a1, ccw)` / `cgArcTo( ctx, x1, y1, x2, y2, r)` | same |
 | `cgRect( ctx, x, y, w, h)`                 | `rect` |
 | `cgRoundedRect( ctx, x, y, w, h, r)`       | `roundRect` |
-| `cgRoundedRectVarying( ctx, x, y, w, h, r1, r2, r3, r4)` | corner radii; the Cairo backend rounds with their average |
+| `cgRoundedRectVarying( ctx, x, y, w, h, r1, r2, r3, r4)` | per-corner radii; the Cairo backend approximates them with their average, so keep them equal when the picture has to match |
 | `cgCircle( ctx, cx, cy, r)` / `cgEllipse( ctx, cx, cy, rx, ry)` | circle, ellipse |
 | `cgFill( ctx)` / `cgStroke( ctx)`          | `fill` / `stroke` |
 | `cgScissor( ctx, x, y, w, h)` / `cgIntersectScissor( ...)` / `cgResetScissor( ctx)` | `clip()` and clipping off |

@@ -1,216 +1,191 @@
-# MulleUIVideoGenerator review
+# REVIEW
 
-#### Where the code is Cairo rather than MulleUI, and what else is worth fixing
+Code review of MulleUIVideoGenerator, 2026-11-03. Written as a read-only
+review, so the findings about behaviour (counters drifting, an option missing
+from the gate list) came from reading the code and not from an observed
+failure. The fixes listed under "Status" were applied afterwards and verified
+with `mulle-sde craft`, `mulle-sde check` and `mulle-sde test`.
 
-Reviewed 2026-11-03. Sources read: `src/main.m`, `src/UIVideoGeneratorLayer.[hm]`,
-`src/UIVideoGeneratorControl.[hm]`, `README.md`, `HOWTO-JAVASCRIPT.md`, `TODO.md`,
-`AGENTS.md`, `test/README.md`, all of `demo/` and all of `test/`, cross-checked
-against `MulleCG`, `MulleCGCairo`, `MulleGraphicsJS`, `MulleVideo`,
-`MulleGraphicsImage` and `MulleUIApplication`.
+Scope: `src/main.m` (716 lines), `src/UIVideoGeneratorLayer.m` (558),
+`src/UIVideoGeneratorControl.m` (150), both headers, `CMakeLists.txt`, the
+generated reflect headers, the sourcetree, `demo/` and the test goldens.
+Upstream code consulted so duplicated APIs could be spotted: MulleCG,
+MulleGraphics, MulleGraphicsJS, MulleVideo, MulleCGCairo, MulleUIOS.
+`mulle-sde api list` and `mulle-sde howto show --keyword styleguide
+--keyword objc` (PROJECT_DIALECT=objc) were the references for existing API
+and for style.
 
-Nothing was built or run: the repository has no commits and no `kitchen/` build,
-so every finding below comes from reading the source.
+Verdict: the design is sound and does not re-implement the graphics or
+movie stack. But the executable carries hand-rolled plumbing that an
+existing API (or a table) would cover, and the word "Cairo" has leaked into
+the tool's user-facing contract and into comments even though the code is
+backend neutral.
 
-**Verdict.** The shape of the program is good: clean CLI, deterministic stdout
-tests, unusually honest documentation, a JS-visible control object, distinct exit
-codes. What went wrong is narrower and repetitive: the gaps in the Cairo backend
-were filled **in the application**, and Cairo's shortcomings were then written
-into generic documentation and demos as if they were canvas semantics.
+Status 2026-11-03: items 1, 2, 3, 5 and 6 are applied. Item 4 was tried and
+reverted: the prelude `var width, height` and the `setObject:` pair are not
+duplicates. `setObject:` stores an object key that MulleGraphicsJS looks up to
+size the canvas, but it does not create a script variable; removing the
+prelude pair made every frame script fail with "ReferenceError: variable
+'width' is not defined" and 10 of 11 tests fail. The comment above the prelude
+now states the two roles instead. The reviewer's claim in section 4 that the
+prelude copies "will silently disagree if one is ever changed" holds, but the
+fix is to keep both in sync, not to drop one.
 
-## 1. The Cairo-instead-of-MulleUI spots
+Two notes on how item 6 was applied. The writer is now released only in
+`-dealloc`, so `-closeOutput` finalizes the file and keeps the object; a
+`_writerClosed` flag keeps a frame after finalization from reaching the closed
+writer. Because the release is no longer available mid-life,
+`-setOutputFileUTF8String:` lost its "a new destination starts a new movie"
+behaviour: the destination is chosen before the first frame and the writer
+lives as long as the layer. The only caller, `main.m`, already worked that way.
 
-### 1.1 Clearing the canvas
+## 1. Existing API
 
-`src/UIVideoGeneratorLayer.m:346-366` (`-clearCanvasInContext:`) is the only raw
-Cairo in the program: `#include <cairo/cairo.h>` at line 43, then
-`cairo_save` / `cairo_set_operator( SOURCE)` / `cairo_set_source_rgb` /
-`cairo_paint` / `cairo_restore`, reached through a `(CGCairoBitmapContext *)`
-cast.
+Properly delegated, leave alone: `CGBitmapWriteToPNGFile` for snapshots,
+`-[UIAVIMovieWriter addBitmap:freeWhenDone:]` (which already scales a
+mismatched frame through `bitmapImageForBitmapInfo:`), `clearFramebuffer`,
+`readFramebufferBitmap:...`, `MulleJS` plus the `cgContext`/`CGContext`/
+`width`/`height` seeding convention from `MulleJS+MulleUI.m:214`,
+`MulleJS setRandomSeed:`, `MulleObjCObjectSetDuplicatedUTF8String`. The
+layer is a `CGGraphicsLayer` and the script-per-frame loop is exactly the
+MulleVideo "encoding without a window" pattern (clear, draw, read back,
+`addBitmap:`), so nothing important is duplicated there.
 
-The generic contract exists and does exactly this:
+- `screenshotInContext:` (`src/UIVideoGeneratorLayer.m:281`) is speculative
+  generality. About twenty lines of comment plus
+  `CGRectApplyAffineTransform` handling of a layer that is not at the
+  framebuffer origin, or is rotated or skewed - the comment itself says
+  rotation and skew are out of scope. In this executable the layer always
+  sits at (0,0) with an identity transform, and the generic
+  `-framebufferBitmap` / `readFramebufferBitmap:` call is enough. This is
+  the clearest case of doing more than asked.
+- `drawInContext:` (`src/UIVideoGeneratorLayer.m:431`) and its header
+  paragraph exist only so that "a UIWindow can draw this layer"; `main.m`
+  never calls it. Small, but it invents a second entry point for a windowed
+  build that cannot exist yet.
+- The control's frame counter is dead state. `_emittedFrames`,
+  `-emittedFrames` and `-noteEmittedFrame`
+  (`src/UIVideoGeneratorControl.m:145`) are written once
+  (`src/UIVideoGeneratorLayer.m:544`) and read nowhere: `main.m` reads
+  `[layer emittedFrames]`, and the layer keeps its own `_emittedFrames`
+  incremented on the next line. Two counters for one number, kept in sync
+  by hand.
+- The one thing that is re-implemented is the CLI. No option parser exists
+  in `mulle-sde api list` and hand-rolled `argv` walking is the house
+  convention, so no dependency should be added. But `main.m` lists every
+  value-taking option twice: once in the `--frame || --setup || ...` gate
+  that consumes the following `argv`, once in the dispatch chain below.
+  Adding an option to the second list and not the first silently turns
+  `--newopt value` into a positional frame script. That is the one part
+  worth restructuring, into a small static name/length/kind/handler table,
+  not into a rewrite.
 
-| what | where |
-|------|-------|
-| `-clearFramebuffer` / `-clearFramebufferWithHexColor:` / `-clearFramebufferWithColor:` | `MulleCG/src/CGContext+CGFramebuffer.h:52-54` |
-| `-clearFramebufferBits:color:` (the actual hook) | `MulleCG/src/CGContext+CGFramebuffer.h:117` |
-| OpenGL implementation | `CGContext+OpenGL.m` (`glClearColor` / `glClear`) |
-| Cairo implementation | **missing** — nothing in `MulleCGCairo/src` answers it |
+## 2. Cairo
 
-That missing function is the whole reason the Cairo calls are here. It belongs in
-`CGCairoBitmapContext`, which already owns the `SOURCE` + paint idiom, after
-which the layer is one line:
+The mechanism is clean and worth keeping: `CGCairoBitmapContext` is named
+exactly once (`src/main.m:278` declaration, `src/main.m:580` factory),
+everything after that is typed `CGContext` (`src/main.m:594`), and the
+layer accepts any context. This is documented and intentional.
 
-```objc
-[context clearFramebufferWithColor:CGColorMakeWithHexColor( 0x000000FF)];
-```
+The leakage is elsewhere:
 
-There is also an in-tree reference for a *backend-neutral* clear: the JS bridge's
-own `clearRect` (`MulleGraphicsJS/src/mulle-js-cgcontext.m:1729-1760`) does save,
-`beginPath`, `CGCompositeOperationCopy`, fill colour, `rect`, `fill`, restore.
-The native layer reimplements that with Cairo calls and, as a side effect, only
-restores the *Cairo* state — not the CG transform and alpha a script may have
-left behind, which is what a generic clear would restore.
+- `--help` names the backend. "Draws a MulleJS script into a Cairo bitmap"
+  (`src/main.m:129`) and "`--headless` ... renders on the CPU with Cairo"
+  (`src/main.m:159`). The contract should say "renders on the CPU; no
+  window, no GPU", with the backend named only in the README notes.
+  Otherwise every future backend means editing `--help`, and any golden
+  test that pins help text.
+- The README restates it as contract: `README.md:6`, `:11`, `:116`
+  ("resolved through the Cairo context") and `:479`. The `:479` note is the
+  honest one, about a backend bug; the earlier ones read as promises.
+- Comments explain generic calls through the Cairo implementation:
+  `src/UIVideoGeneratorLayer.m:417` ("the Cairo context paints its surface
+  unclipped and with the source operator") and `:467` ("The Cairo context
+  resolves it through its own font function table"). The generic contract
+  is `clearFramebuffer` and "the context's default font"; naming the
+  backend inside the layer is exactly the coupling the design avoids.
+- `[context fontWithNameUTF8String:@"sans"]`
+  (`src/UIVideoGeneratorLayer.m:470`) pre-resolves a font and ignores the
+  result. MullleGraphicsJS's debug howto documents a missing preloaded font
+  as a known trap, so keep the call, but the comment should say why (text
+  measurement before the first `ctx.font`) instead of attributing it to
+  Cairo.
+- `demo/kitchensink.js:619` hardcodes a workaround for a MulleCGCairo fill
+  bug, and `HOWTO-JAVASCRIPT.md:186` documents Cairo's rounded-rect
+  averaging. Acceptable for a demo and a howto, but it means the
+  "backend-neutral script" story only holds for well-behaved output.
 
-### 1.2 Reading a frame back
+The build also hardcodes the backend: `MulleCGCairo` is a required
+dependency in the sourcetree. So "not Cairo specific" is currently a
+property of the code only. The README already says this, so it is
+consistent rather than misleading.
 
-`src/UIVideoGeneratorLayer.m:254`:
+## 3. Styleguide
 
-```objc
-bitmap = [(CGCairoBitmapContext *) context bitmap];
-```
+Clean against the objc styleguide: three-space indent, Allman braces,
+`return( expr)`, `[self property]` (no `self.` anywhere), `+instance` /
+factory methods, no blocks, no `@synthesize`, no `@import`, no `@package`,
+no class extensions, no generics, `BOOL` rather than `bool`, ivars only in
+`@interface`, `char *` ivars named `*UTF8String`, locals declared at the top
+of the block with column alignment, `case` labels not indented.
 
-`-bitmap` is Cairo-only. The generic screenshot call is
-`-[CGContext framebufferBitmap]`, declared on `id<UIGraphicsContext>`
-(`MulleUIApplication/src/UIWindowTypes.h:732`), implemented by OpenGL, by Metal
-(`MulleCGNanovgMTL/src/gpu/CGContext+GPU-metal.m:216`) and stubbed in
-`CGNullContext`. It is also what the sibling demo does, on a plain `CGContext *`:
+- `[_writer release]` in `-closeOutput` (`src/UIVideoGeneratorLayer.m:247`)
+  breaks the project's own AGENTS.md rule "Never call `-release` except in
+  `dealloc`". `_writer` is retained and replaced by
+  `-setOutputFileUTF8String:`, so use the mulle-objc ownership helper, or
+  keep retain and release in `dealloc`, so the rule holds.
+- Minor: `screenshotInContext:` and `renderFrameInContext:` initialize
+  `canvas` and `frameRateHz` from ivars rather than from arguments, which
+  the styleguide's init exception does not cover. Cosmetic.
+- The styleguide's single-line-block exception is used correctly
+  throughout.
 
-```objc
-screenshotBitmap = [context framebufferBitmap];   // MulleVideo/demo/src/main-write-movie2.m:79
-```
+## 4. Bloat
 
-So this project uses a narrower, private call than the library it writes into.
+- Comment density: 168 of 716 lines in `src/main.m`, 169 of 558 in
+  `src/UIVideoGeneratorLayer.m`, roughly thirty to forty-five percent. Much
+  of it is the good kind (why the summary goes to stderr, why
+  `_lastFrameEmitted` has to be remembered). The bad kind is the same
+  rationale stated two or three times: "the frame counter is not the
+  emitted counter, hold wins over emit" appears in `src/main.m` near the
+  limit check, again before `closeOutput`, and again in the layer above the
+  emit block. Give it one home, the layer, and cross-reference.
+- `--headless` is a dead compatibility shim: accepted, ignored, one flag
+  branch in `src/main.m`, four paragraphs of `--help` and README, for a
+  windowed build that does not exist. If no in-repo caller passes it, it is
+  pure surface area.
+- `width` and `height` are published to JS twice:
+  `[js setObject:... forKey:@"width"]` (`src/UIVideoGeneratorLayer.m:477-480`),
+  which is needed because `MulleJS+MulleUI.m:214` reads them out of the
+  `cgContext` object for the canvas, and again as
+  `var ... width = %g, height = %g` in the prelude snprintf
+  (`src/UIVideoGeneratorLayer.m:489-494`). The prelude copies are redundant
+  and will silently disagree if one is ever changed.
+- Four one-line parse wrappers (`parseDouble`, `parseUnsignedLong`,
+  `parseDimension`, `parseFrameRate`) around `strtod` and `strtoul`. Each
+  is fine alone, but together with the duplicated option lists they are
+  where the parser's bulk sits.
+- Documentation exists in three places: `usage()` (about ninety lines),
+  the README usage block and `HOWTO-JAVASCRIPT.md`, with `TODO.md`
+  restating behaviour again. `--help` and the README already differ in
+  wording while claiming the same flag semantics, which makes this the most
+  likely place for a wrong doc to survive.
+- In the layer, `writeSnapshotInContext:`, `writeFrameInContext:`,
+  `writerForBitmapSize:` and `closeOutput` are thin and fine. The bloat
+  there is the two speculative items in section 1, plus the thirty-line
+  comment above `screenshotInContext:`.
 
-A latent ownership bug rides along: the generic method is documented as
-"screenshot, bitmap is a copy", i.e. the caller owns the memory, but
-`src/UIVideoGeneratorLayer.m:269-270` passes `freeWhenDone:NO` and borrows
-Cairo's live surface. That is correct only while `-bitmap` remains the source; it
-becomes a leak or a double free the day someone adds the generic method.
+## 5. Suggested order of work
 
-### 1.3 Writing the snapshot
-
-`src/UIVideoGeneratorLayer.m:173`:
-
-```objc
-[(CGCairoBitmapContext *) context writePNGUTF8String:_snapshotFileUTF8String]
-```
-
-Generic path: bitmap → `[UIBitmapImage imageWithBitmap:freeWhenDone:YES]` →
-`-writeToPNGUTF8String:` (`MulleGraphicsImage/src/CGImage+PNGWriter.h:47`, used in
-`MulleCG/demo/src/main-fancy-stepper.m:21-22`). Also gated on
-`-framebufferBitmap` existing for Cairo.
-
-### 1.4 Typing the context as the backend
-
-`src/main.m:265` and `:566` declare and create a `CGCairoBitmapContext *`. That
-one type is what forces every downstream cast. Typing it `CGContext *` and
-confining `CGCairoBitmapContext` to the single factory call would have kept the
-render loop, the layer and the movie writer backend-neutral. (MulleCG has no
-neutral raster-context factory — `CGNullContext` is a null object, not a target —
-so the factory call itself is a fair gap; the *variable type* is not.)
-
-### 1.5 `--headless` is a no-op, and the dependency is unconditional
-
-`src/main.m:308-316` accepts and ignores `--headless`; `README.md:456-465` and the
-notes present "Cairo and NanoVG cannot be linked into one binary" as a permanent
-constraint; `cmake/reflect/_Dependencies.cmake:252` links `MulleCGCairo` for every
-build.
-
-This is the architectural version of the same drift: the binary *is* Cairo, so
-there is no generic path to switch to and the flag exists only to accept old
-command lines. The underlying cause is real (`MulleCGCairo/BUGREPORT-cairo-nanovg-coexistence.md`):
-
-- `CGContext( cairoTexture)` overrides `-[CGContext forgetTextureID:]` from
-  `CGContext( Texture)`, so linking both backends aborts at load.
-- `-[CGLayoutContext useFont:]` exists only in the NanoVG category, so a Cairo
-  context dispatches into NanoVG's implementation.
-
-But that report also names the fix (dispatch texture bookkeeping through the
-backend function table, give `useFont:` a backend-neutral home). Until it lands,
-a windowed + `--headless` build is impossible — and the documentation should say
-that the *windowed build does not exist*, not that the flag is "accepted and
-ignored" as a convenience.
-
-### 1.6 Cairo quirks promoted into generic docs and demos
-
-| where | what | why it is wrong |
-|-------|------|-----------------|
-| `demo/kitchensink.js:617-621` | graph glow and the six sample dots are left out because "a gradient fill after a gradient fill swallows the next fill in the Cairo backend (**see the note at the top of this file**)" | there is no such note — `Cairo` appears exactly once in all of `demo/`. A dangling comment *and* a flagship port that draws less than the C original because of a backend bug |
-| `HOWTO-JAVASCRIPT.md:186` | "`cgRoundedRectVarying` … the Cairo backend rounds with their average" | a Cairo implementation shortcoming presented as API behaviour; a script author concludes per-corner radii are unsupported |
-| `README.md` (Textures) | "`globalAlpha` does not reach `drawImage`: the bridge builds the fill pattern with a fixed alpha" | a MulleGraphicsJS bridge limitation documented as canvas semantics, in a generator README |
-| `demo/plasma.js:5-7` | "Per-pixel work would need `putImageData`, which this canvas does not have" | stale: `putImageData` shipped (TODO #7, `test/70-put-image-data`); the comment argues against its own feature |
-
-## 2. Other findings
-
-### 2.1 Fractional dimensions silently truncate
-
-`parseDimension` (`src/main.m:213-224`) accepts any positive double.
-`CGPixelSizeMake( width, height)` (`src/main.m:566`) lands in
-`CGPixelSize { NSInteger width, height; }`
-(`presplit/mulle-gfx/mulle-bitmap/src/CGBitmap.h:77-81`), while
-`CGRectMake( 0, 0, width, height)` (`src/main.m:577`) keeps the fraction.
-
-`--width 800.5` therefore gives an 800 px bitmap, an 800.5 pt canvas, a `ctx.width`
-that disagrees with the movie, and a clipped right edge. Reject non-integral
-values or round once and use one integer everywhere.
-
-### 2.2 An empty movie exits 0
-
-The README promises that "a batch render cannot mistake a missing or truncated
-file for success". But a run that holds every frame
-(`--render-frames 10 --output x.avi`) never opens the writer
-(`-writerForBitmapSize:` is only reached from `-writeFrameInContext:` on an
-emitted frame), `-closeOutput` returns `!_outputError` → `YES`, the summary says
-`bytes=0`, and the exit code is `0` with no file on disk. The summary line
-betrays it; the exit code does not. Decide and document whether "no emitted
-frames" is failure `3`.
-
-### 2.3 mulle-objc style guide violations
-
-`AGENTS.md` mandates "avoid alloc / init / autorelease, prefer `+instance` and
-factory methods".
-
-| where | code | note |
-|-------|------|------|
-| `Layer.m:74`, `:110` | `[[UIVideoGeneratorControl alloc] init]` | the class has no factory at all; add `+control` or `+instance` |
-| `Layer.m:101` | `[[MulleJS alloc] init]` | same |
-| `Layer.m:197` | `[[UIAVIMovieWriter alloc] initWithFileUTF8String:…]` | `+movieWithFileUTF8String:bitmapSize:frameRateHz:codec:` exists (`MulleVideo/demo/src/main-write-movie2.m:69`); retain if ownership is needed |
-| `Layer.m:520` | `-renderFrameInContext:canvas:` typed `BOOL`, always `return( YES)` | a signature that cannot say no |
-
-### 2.4 The "layer" is not a layer
-
-`UIVideoGeneratorLayer : CGGraphicsLayer` never takes part in the rendering
-pipeline: no `-drawInContext:`, no `-renderInContext:`, and the canvas is passed
-in from `main.m` instead of being `[self canvas]`. Compare
-`MulleGraphicsJS/demo/src/main-demo.m`'s `JSLayer`, which is the same program in
-the generic MulleUI form and would work inside a real `UIView`/`UIWindow` for
-free.
-
-As it stands the class is an ivar bag with a superclass it does not use. Either
-implement `-drawInContext:` (this is the change that would most reduce the "this
-is a Cairo program" feeling) or stop inheriting.
-
-### 2.5 Smaller items
-
-- `-setupScriptNeedsRun` (`Layer.m:327-341`) marks the setup as run even when the
-  file is missing (`timestamp == -1`), so a `--setup` path that appears later is
-  never picked up, while an edited frame script would be.
-- Loop limits are re-derived in `main.m:591-600` from three counters the layer
-  owns; a `-[layer isDone]` predicate would keep the rule next to the counters,
-  instead of forking `--frames` three ways (emitted for movies, drawn for
-  snapshots, drawn always for `--render-frames`).
-- `main.m` mutates `argv` in place (`*equals = 0`, `:288`). Legal, but it makes the
-  arguments unprintable in later diagnostics.
-- `README.md` is ~470 lines for two classes, and much of it documents *other*
-  libraries (the PRNG, `loadImage` caching, the font faces). Parts have already
-  drifted (`plasma.js`, the kitchensink note).
-- Tests are deterministic and cheap, but pin only stdout: nothing covers
-  `--output` producing a file with the right frame count, exit codes `2`/`3`,
-  `--snapshot` writing a PNG, or the `hold` + `--render-frames` termination path.
-
-## 3. What to fix first
-
-1. Implement `-clearFramebufferBits:color:` in `MulleCGCairo`; delete the
-   `cairo_*` calls and `#include <cairo/cairo.h>` from the layer.
-2. Implement `-framebufferBitmap` for `CGCairoBitmapContext`; replace both casts
-   with the generic call, then make the `freeWhenDone:` ownership match a
-   returned copy.
-3. Type the context `CGContext *` in `main.m`.
-4. Fix the kitchensink gradient bug (or restore the omitted drawing) and delete
-   the dangling note; correct the Cairo caveats in `HOWTO-JAVASCRIPT.md` and the
-   stale comment in `plasma.js`.
-5. Integral dimensions, the empty-movie exit code, the `alloc`/`init` style nits,
-   and `-drawInContext:`.
-
-Nothing on this list requires deleting work. The documentation, the control
-object and the test set are worth keeping as they are.
+1. Delete the dead frame counter in `UIVideoGeneratorControl` and
+   `-noteEmittedFrame`. Pure win, no behaviour change.
+2. Restrict `screenshotInContext:` to the case the generator actually has,
+   a layer frame without transform, or simply use `-framebufferBitmap`.
+3. Collapse the two option lists in `main.m` into one table.
+4. Drop the redundant `width` and `height` from the JS prelude and keep
+   the `setObject:` pair.
+5. Make `--help` and the README backend neutral ("CPU, no window") and
+   move Cairo into the notes; fix the two Cairo flavoured comments in the
+   layer.
+6. Move the `_writer` release out of `-closeOutput`, per the AGENTS.md
+   rule.

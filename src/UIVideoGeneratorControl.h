@@ -56,7 +56,6 @@
    BOOL         _quitRequested;
    BOOL         _clearsFramebuffer;
    BOOL         _clearRequested;
-   NSUInteger   _emittedFrames;
 }
 
 // called by the layer before the setup and frame scripts run
@@ -89,13 +88,8 @@
 
 - (BOOL) quitRequested;
 
-- (NSUInteger) emittedFrames;
-
 // private, used by UIVideoGeneratorLayer: YES when the canvas should be wiped
 // before the next frame
 - (BOOL) takeClearRequest;
-
-// private, used by UIVideoGeneratorLayer
-- (void) noteEmittedFrame;
 
 @end

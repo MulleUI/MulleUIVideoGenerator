@@ -3,13 +3,13 @@
 #### 🎬 Draws a MulleJS canvas script into an AVI movie, one script run per frame
 
 MulleUIVideoGenerator is the executable an agent starts to steer MulleUI
-graphics with nothing but a JavaScript file. It creates a Cairo bitmap
-context, hands the context to MulleJS as an HTML5-canvas-style `cgContext`,
-and runs the frame script again on every frame. Editing the script changes
-the running render, there is no compile step.
+graphics with nothing but a JavaScript file. It creates a bitmap context,
+hands the context to MulleJS as an HTML5-canvas-style `cgContext`, and runs
+the frame script again on every frame. Editing the script changes the
+running render, there is no compile step.
 
-There is no window and no UIApplication: the Cairo context rasterizes on the
-CPU, so a run needs no display, no GPU and no window server. Every emitted
+There is no window and no UIApplication: the context rasterizes on the CPU,
+so a run needs no display, no GPU and no window server. Every emitted
 frame goes into an AVI movie (MJPEG) when `--output` names a file, so a run
 produces a movie without anything ever being displayed.
 
@@ -30,8 +30,8 @@ MulleUIVideoGenerator [options] <frame-script.js>
    --frame <file>    frame script (same as the positional argument)
    --setup <file>    script run once before the first frame and
                      re-run whenever the file changes
-   --width <px>      canvas width (default 800)
-   --height <px>     canvas height (default 600)
+   --width <px>      canvas width in whole pixels (default 800)
+   --height <px>     canvas height in whole pixels (default 600)
    --fps <hz>        frame rate, and the rate frames are drawn at (default 30)
    --unpaced         draw as fast as the machine allows, the movie keeps the
                      --fps rate
@@ -50,7 +50,7 @@ MulleUIVideoGenerator [options] <frame-script.js>
    --snapshot <file> write the last drawn frame to a PNG instead of a
                      movie, and draw one frame (--frames n draws n)
    --headless        accepted and ignored, the generator always renders on
-                     the CPU with Cairo
+                     the CPU
    --version         print the version and exit
    --help            this text
 ```
@@ -113,7 +113,7 @@ Everything MulleGraphicsJS exposes is available: the canvas methods
 (`fillRect`, `arc`, `bezierCurveTo`, `fillText`, gradients, patterns,
 `drawImage`, ...), the `cg*` global drawing functions, and the Objective-C
 bridge. The generator is reachable as `CALayer` and, as a convenience, the
-`sans` font is resolved through the Cairo context before the script runs.
+`sans` font is resolved through the context before the script runs.
 
 `HOWTO-JAVASCRIPT.md` is the reference for writing one: an HTML5 canvas to
 MulleGraphics conversion table, the geometry conventions behind `CGRect`, the
@@ -149,9 +149,10 @@ were actually emitted.
 
 ## Clearing and overdraw
 
-The canvas is cleared to black before every frame, the same way the window
-backend clears its Cairo framebuffer, so each frame starts empty and a script
-only has to draw what is new in it.
+The canvas is cleared to black before every frame with the generic framebuffer
+clear, the same call a window backend answers, so each frame starts empty and a
+script only has to draw what is new in it. A scissor the previous frame left
+behind does not shrink the wipe.
 
 `--no-clear` keeps the previous frame instead. A script that does not repaint
 the whole background then accumulates drawing, which is the screensaver mode:
@@ -205,15 +206,21 @@ ffprobe demo.avi
 Without `--output` nothing is written and the run only renders, which is
 useful to check that a script runs without leaving files behind.
 
-The writer is opened with the size of the first emitted frame, so the bitmap
-is read back whole and encoded straight from the Cairo context: no window
-framebuffer, no `glReadPixels` and no cropping. Frames of a different size are
-scaled to the movie. The file is finalized when the application stops, whether
+The writer is opened with the size of the first emitted frame, and the frame is
+taken with `-[CGContext framebufferBitmap]`, the same screenshot call a window
+backend answers: the context is read back whole, with no window framebuffer, no
+`glReadPixels` and no cropping. The backend is named once, where the context is
+created, and nowhere else. Frames of a different size are scaled to the movie. The file is finalized when the application stops, whether
 that is `--frames` or `[control quit]`, and that is when the AVI index is
 written. A run that is stopped any other way leaves an unfinalized file, so
 use one of the two to end a run. If the movie cannot be opened, written or
 finalized, the run stops at that frame and exits non-zero, so a batch render
 cannot mistake a missing or truncated file for success.
+
+The same holds for a run that emits nothing at all: `--output` names a movie,
+and a script that holds every frame writes no movie, so such a run exits `3`
+instead of leaving the caller with an exit code and no file. The summary line
+shows it as `emitted=0 bytes=0` either way.
 
 The layer's `-setOutputFileUTF8String:` finalizes the previous movie first, so
 a run that switches files yields one finalized movie per file.
@@ -296,9 +303,10 @@ exactly the bytes it computed, alpha included. `test/70-put-image-data` writes
 a block, reads every pixel back and pins the result, a half-transparent pixel
 and a `getImageData` round trip among them.
 
-`globalAlpha` does not reach `drawImage`: the bridge builds the fill pattern
-with a fixed alpha, so a dimmed image is a low-alpha `fillRect` over it, not a
-`globalAlpha` set before the draw.
+`globalAlpha` does not reach `drawImage` in the current MulleGraphicsJS bridge:
+it builds the fill pattern with a fixed alpha, so a dimmed image is a low-alpha
+`fillRect` over it, not a `globalAlpha` set before the draw. That is a bridge
+limitation and not a canvas rule; the Cairo backend is not involved.
 
 ## Fonts
 
@@ -429,6 +437,14 @@ printed after the file is finalized, so `bytes` is the size of the finished
 file. That makes `frames=… emitted=… errors=…` a one-line assertion for a
 scripted render, without probing the movie.
 
+A snapshot run names the image and its pixel size before the summary, so the
+dimensions are visible without opening the file:
+
+``` sh
+MulleUIVideoGenerator: wrote "frame.png" 64x48
+frames=1 emitted=1 errors=0 bytes=155
+```
+
 ## Exit codes
 
 | Code | Meaning                                                           |
@@ -436,7 +452,7 @@ scripted render, without probing the movie.
 | `0`  | the run did what was asked                                        |
 | `1`  | usage error, nothing was rendered                                 |
 | `2`  | a script error stopped the run (`--strict`)                       |
-| `3`  | the movie or the image could not be opened, written or finalized   |
+| `3`  | the movie or the image could not be opened, written or finalized, or `--output` produced no frame |
 
 An IO failure exits `3` even when `--strict` tripped as well, because a missing
 or truncated file is the failure a caller has to act on. Script errors without
@@ -453,16 +469,19 @@ script is therefore all it takes to steer a running generator.
 
 ## Notes
 
-- The Cairo context is the whole canvas: there is no window decoration, no
-  title bar and no resize, so `width` and `height` stay what `--width` and
-  `--height` said for the whole run.
+- The context is the whole canvas: there is no window decoration, no title bar
+  and no resize, so `width` and `height` stay what `--width` and `--height` said
+  for the whole run. Both are rounded to whole pixels before the context is
+  made, because a pixel buffer cannot hold a fraction of one.
 - If a script throws, the error and its position are printed by MulleJS and
   the generator keeps running, so the file can be fixed and the next frame
   picks it up. `--strict` turns the first error into a non-zero exit.
-- Cairo and NanoVG cannot be linked into one binary, because both override
-  `-[CGContext forgetTextureID:]` (see
-  `MulleCGCairo/BUGREPORT-cairo-nanovg-coexistence.md`). This build links
-  Cairo only, which is why it has no window backend.
+- This build links Cairo only, which is why it has no window backend. That is
+  a backend bug, not a property of the generator: Cairo and NanoVG currently
+  cannot share a binary because both override `-[CGContext forgetTextureID:]`
+  (see `MulleCGCairo/BUGREPORT-cairo-nanovg-coexistence.md`). Once texture
+  bookkeeping is dispatched through the backend function table, a windowed
+  build becomes possible and `--headless` has a meaning again.
 
 ## Author
 

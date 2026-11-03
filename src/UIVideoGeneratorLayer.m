@@ -40,7 +40,6 @@
 
 #import "import-private.h"
 
-#include <cairo/cairo.h>
 #include <stdio.h>
 #include <sys/stat.h>
 
@@ -73,7 +72,7 @@ static long long   timestampOfFileUTF8String( char *s)
    self = [super initWithFrame:frame];
    if( self)
    {
-      _control     = [[UIVideoGeneratorControl alloc] init];
+      _control     = [[UIVideoGeneratorControl instance] retain];
       _frameRateHz = 30.0;
    }
    return( self);
@@ -83,6 +82,11 @@ static long long   timestampOfFileUTF8String( char *s)
 - (void) dealloc
 {
    [self closeOutput];
+   //
+   // the only -release in this class, and the reason -closeOutput leaves the
+   // writer in place: the layer owns it for its whole life
+   //
+   [_writer release];
 
    MulleObjCObjectSetDuplicatedUTF8String( self, &_frameScriptUTF8String, NULL);
    MulleObjCObjectSetDuplicatedUTF8String( self, &_setupScriptUTF8String, NULL);
@@ -97,7 +101,7 @@ static long long   timestampOfFileUTF8String( char *s)
 - (MulleJS *) javascript
 {
    if( ! _js)
-      _js = [[MulleJS alloc] init];
+      _js = [[MulleJS instance] retain];
    return( _js);
 }
 
@@ -105,7 +109,7 @@ static long long   timestampOfFileUTF8String( char *s)
 - (UIVideoGeneratorControl *) control
 {
    if( ! _control)
-      _control = [[UIVideoGeneratorControl alloc] init];
+      _control = [[UIVideoGeneratorControl instance] retain];
    return( _control);
 }
 
@@ -125,12 +129,12 @@ static long long   timestampOfFileUTF8String( char *s)
 
 
 //
-// A new destination starts a new movie. The old one is finalized here, so a
-// script that switches files does not leave a truncated AVI behind.
+// Send it before the first frame: the writer is created for the first emitted
+// frame and lives until the layer is deallocated, so a destination can not be
+// switched while frames are being written.
 //
 - (void) setOutputFileUTF8String:(char *) s
 {
-   [self closeOutput];
    MulleObjCObjectSetDuplicatedUTF8String( self, &_outputFileUTF8String, s);
    _writerFailed = NO;
 }
@@ -155,6 +159,9 @@ static long long   timestampOfFileUTF8String( char *s)
 //
 - (BOOL) writeSnapshotInContext:(CGContext *) context
 {
+   struct CGBitmap   bitmap;
+   BOOL              rval;
+
    if( ! _snapshotFileUTF8String)
       return( YES);
 
@@ -167,10 +174,36 @@ static long long   timestampOfFileUTF8String( char *s)
    }
 
    //
-   // the Cairo target flushes before it reads the pixels, so the frame is
-   // complete on disk without an explicit flush here
+   // A screenshot through the generic context call, and the bitmap's own PNG
+   // writer: no backend is named here, and the conversion from the native
+   // premultiplied layout to straight RGBA happens in the writer.
    //
-   if( ! [(CGCairoBitmapContext *) context writePNGUTF8String:_snapshotFileUTF8String])
+   bitmap = [self screenshotInContext:context];
+   if( CGBitmapIsNull( bitmap))
+   {
+      fprintf( stderr,
+               "MulleUIVideoGenerator: empty canvas, no image written to \"%s\"\n",
+               _snapshotFileUTF8String);
+      return( NO);
+   }
+
+   rval = CGBitmapWriteToPNGFile( bitmap, _snapshotFileUTF8String) == 0;
+   if( rval)
+   {
+      //
+      // report what was written, because a snapshot is one file and the run
+      // summary can only report its size in bytes: the pixel size comes from
+      // the bitmap that the PNG writer encoded.
+      //
+      fprintf( stderr,
+               "MulleUIVideoGenerator: wrote \"%s\" %dx%d\n",
+               _snapshotFileUTF8String,
+               (int) bitmap.info.size.width,
+               (int) bitmap.info.size.height);
+   }
+   CGBitmapDone( bitmap);
+
+   if( ! rval)
    {
       fprintf( stderr,
                "MulleUIVideoGenerator: could not write image \"%s\"\n",
@@ -188,15 +221,17 @@ static long long   timestampOfFileUTF8String( char *s)
 //
 - (UIAVIMovieWriter *) writerForBitmapSize:(struct CGPixelSize) size
 {
+   if( _writerClosed)
+      return( NULL);
    if( _writer)
       return( _writer);
    if( _writerFailed)
       return( NULL);
 
-   _writer = [[UIAVIMovieWriter alloc] initWithFileUTF8String:_outputFileUTF8String
-                                                   bitmapSize:size
-                                                  frameRateHz:_frameRateHz
-                                                        codec:UIAVIMovieMJPGCodec];
+   _writer = [[UIAVIMovieWriter movieWithFileUTF8String:_outputFileUTF8String
+                                              bitmapSize:size
+                                             frameRateHz:_frameRateHz
+                                                   codec:UIAVIMovieMJPGCodec] retain];
    if( ! _writer)
    {
       fprintf( stderr,
@@ -215,9 +250,12 @@ static long long   timestampOfFileUTF8String( char *s)
    if( ! _writer)
       return( ! _outputError);
 
-   rval    = [_writer close];
-   [_writer release];
-   _writer = NULL;
+   //
+   // -close is idempotent, so finalizing here and again in -dealloc costs
+   // nothing, and the writer stays owned by the layer until then
+   //
+   _writerClosed = YES;
+   rval          = [_writer close];
 
    if( ! rval)
    {
@@ -231,9 +269,30 @@ static long long   timestampOfFileUTF8String( char *s)
 
 
 //
-// Reads the whole bitmap of the context. The Cairo context owns it, the writer
-// converts and encodes it within the call, so it is only borrowed here.
+// The generic framebuffer readback: the layer's frame as straight
+// (unpremultiplied), top-down RGBA bytes in a bitmap the caller owns. Every
+// backend implements this call - CPU and GPU alike - so neither the movie nor
+// the snapshot has to know what draws.
 //
+// The frame is read and not the canvas: -renderInContext: draws the canvas
+// into the frame, so reading at (0,0) would crop as soon as the layer is not
+// at the framebuffer origin. A layer that rotates or scales itself would need
+// the bounding box of its transformed corners; the generator sets neither.
+//
+- (struct CGBitmap) screenshotInContext:(CGContext *) context
+{
+   CGRect   frame;
+
+   frame = [self frame];
+   return( [context readFramebufferBitmap:CGPixelRectMake( (NSInteger) frame.origin.x,
+                                                           (NSInteger) frame.origin.y,
+                                                           (NSInteger) frame.size.width,
+                                                           (NSInteger) frame.size.height)
+                  framebufferBitmapType:CGFramebufferRGBABytes
+                              allocator:NULL]);
+}
+
+
 //
 // Returns NO when a frame that should be part of the movie could not be
 // written. Having no output file at all is not a failure, there is just
@@ -251,8 +310,13 @@ static long long   timestampOfFileUTF8String( char *s)
    if( ! _outputFileUTF8String)
       return( YES);
 
-   bitmap = [(CGCairoBitmapContext *) context bitmap];
-   if( ! bitmap.bytes)
+   //
+   // The generic screenshot: a copy of the whole canvas, in straight RGBA.
+   // The copy is ours, so the writer frees it once it is encoded - the canvas
+   // can be cleared for the next frame in the meantime.
+   //
+   bitmap = [self screenshotInContext:context];
+   if( CGBitmapIsNull( bitmap))
    {
       fprintf( stderr, "MulleUIVideoGenerator: empty bitmap, no frame written\n");
       return( NO);
@@ -260,14 +324,20 @@ static long long   timestampOfFileUTF8String( char *s)
 
    size = bitmap.info.size;
    if( size.width <= 0 || size.height <= 0)
+   {
+      CGBitmapDone( bitmap);
       return( NO);
+   }
 
    writer = [self writerForBitmapSize:size];
    if( ! writer)
+   {
+      CGBitmapDone( bitmap);
       return( NO);
+   }
 
    if( ! [writer addBitmap:bitmap
-              freeWhenDone:NO])
+              freeWhenDone:YES])
    {
       fprintf( stderr,
                "MulleUIVideoGenerator: could not write frame to \"%s\"\n",
@@ -343,26 +413,26 @@ static long long   timestampOfFileUTF8String( char *s)
 
 
 //
-// Wipes the whole canvas to black, the way CGCairoGraphicsContext clears its
-// framebuffer at the start of a frame. Source rather than the usual blend, and
-// cairo_paint instead of a fill, so the previous frame is replaced and a
-// transform the script left behind does not move or shrink the wipe.
+// Wipes the whole canvas to black through the generic framebuffer clear, the
+// same call a window backend answers at the start of a frame. How that is done
+// is the backend's business, so nothing here has to know which one it is
+// talking to.
 //
 - (void) clearCanvasInContext:(CGContext *) context
 {
-   cairo_t   *cr;
+   [context clearFramebuffer];
+}
 
-   cr = [(CGCairoBitmapContext *) context cairoContext];
-   if( ! cr)
-      return;
 
-   cairo_save( cr);
-   {
-      cairo_set_operator( cr, CAIRO_OPERATOR_SOURCE);
-      cairo_set_source_rgb( cr, 0.0, 0.0, 0.0);
-      cairo_paint( cr);
-   }
-   cairo_restore( cr);
+//
+// The generic layer entry point. A UIWindow draws this layer, main.m calls
+// -renderFrameInContext: directly; both render exactly one frame.
+//
+- (BOOL) drawInContext:(CGContext *) context
+{
+   if( ![super drawInContext:context])
+      return( NO);
+   return( [self renderFrameInContext:context]);
 }
 
 
@@ -371,16 +441,17 @@ static long long   timestampOfFileUTF8String( char *s)
 // run the setup script if it changed, run the frame script and, when the frame
 // is kept, hand it to the movie writer.
 //
-// The caller drives this with a CGCairoBitmapContext, there is no window and
-// no UIApplication involved.
+// The caller drives this with a CGContext - no backend is named here, there is
+// no window and no UIApplication involved.
 //
 - (BOOL) renderFrameInContext:(CGContext *) context
-                       canvas:(CGRect) canvas
 {
+   CGRect       canvas;
    MulleJS      *js;
    char         prelude[ 256];
    double       frameRateHz;
 
+   canvas      = [self canvas];
    frameRateHz = _frameRateHz;
 
    @autoreleasepool
@@ -393,8 +464,9 @@ static long long   timestampOfFileUTF8String( char *s)
       // the userdata that carries the HTML5 canvas methods.
       //
       //
-      // make this font available to JS for "free". The Cairo context resolves
-      // it through its own font function table.
+      // the default font is resolved before the script runs, so a text
+      // measurement in the first frame does not fail on a font that no drawing
+      // call has loaded yet
       //
       [context fontWithNameUTF8String:"sans"];
       [js setObject:self
@@ -413,6 +485,10 @@ static long long   timestampOfFileUTF8String( char *s)
       //
       // `var` rather than a plain assignment: the engine may run the script in
       // strict mode, where assigning to an undeclared name throws.
+      //
+      // width and height are the variables the frame script reads; the
+      // setObject: pair above is a different thing, an object key that
+      // MulleGraphicsJS looks up to size the canvas. Both are needed.
       //
       snprintf( prelude, sizeof( prelude),
                 "var frame = %lu, time = %g, fps = %g, width = %g, height = %g;",
@@ -469,10 +545,7 @@ static long long   timestampOfFileUTF8String( char *s)
          // wrong, so the run stops instead of counting it as emitted
          //
          if( [self writeFrameInContext:context])
-         {
-            [[self control] noteEmittedFrame];
             ++_emittedFrames;
-         }
          else
             _outputError = YES;
       }

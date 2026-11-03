@@ -615,10 +615,10 @@ function drawGraph( x, y, w, h, t)
    ctx.lineWidth = 3;
    ctx.stroke();
 
-   // The sample glow and the six dots of the C demo are left out: a gradient
-   // fill after a gradient fill swallows the next fill in the Cairo backend
-   // (see the note at the top of this file), and they are 20 pixels of the
-   // picture.
+   // The sample glow and the six dots of the C demo are left out for now: the
+   // Cairo backend swallows the fill that follows a gradient fill, so they
+   // would draw nothing. That is a MulleCGCairo fill bug and not a canvas
+   // rule, so restore them once that path is fixed.
 
    ctx.lineWidth = 1;
 }

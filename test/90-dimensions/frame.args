@@ -1,0 +1,5 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# Both dimensions are fractions, so the golden is the proof that the canvas the
+# script sees and the bitmap it reads back are the same, rounded, size.
+--frame frame.js --frames 1 --width 64.6 --height 47.5 --fps 10 --unpaced

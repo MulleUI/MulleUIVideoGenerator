@@ -77,6 +77,7 @@
    long long                _setupScriptModificationTime;
    BOOL                     _setupScriptHasRun;
    BOOL                     _writerFailed;
+   BOOL                     _writerClosed;
    BOOL                     _outputError;
    BOOL                     _lastFrameEmitted;
 }
@@ -102,6 +103,8 @@
 
 // finalizes the movie, safe to send more than once. Returns NO when the movie
 // could not be opened, written or finalized, which -outputError reports too.
+// The writer itself is released in -dealloc, so no frame can be written after
+// this.
 - (BOOL) closeOutput;
 
 //
@@ -121,12 +124,20 @@
 - (void) setStartFrame:(NSUInteger) frame;
 
 //
-// One frame: the caller drives these, there is no window and no UIApplication.
-// A CGCairoBitmapContext is the context to use, a render loop stops itself
-// when -quitRequested or the frame limit is reached.
+// One frame: the caller drives this, there is no window and no UIApplication.
+// Any CGContext will do - the Cairo bitmap context this program creates, or a
+// window's context when the layer is used inside a UI hierarchy. The canvas
+// comes from -canvas, and a render loop stops itself when -quitRequested or
+// the frame limit is reached.
 //
-- (BOOL) renderFrameInContext:(CGContext *) context
-                       canvas:(CGRect) canvas;
+- (BOOL) renderFrameInContext:(CGContext *) context;
+
+//
+// The same frame through the generic layer entry point, so this is a normal
+// CGGraphicsLayer that a UIWindow can draw and not only a loop that main.m
+// drives.
+//
+- (BOOL) drawInContext:(CGContext *) context;
 
 - (UIVideoGeneratorControl *) control;
 
