@@ -1,0 +1,5 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# --start-frame moves `frame` and `time` forward without drawing the frames
+# before it: the first line must say 100 and 10.00, not 0 and 0.00.
+--frame frame.js --frames 2 --start-frame 100 --width 64 --height 48 --fps 10 --unpaced

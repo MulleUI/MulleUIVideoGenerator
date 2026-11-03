@@ -1,0 +1,8 @@
+frame 0 64x48 t 0.00
+measureText 28.00
+getImageData bg 1x1 16,32,48,255
+getImageData fg 1x1 230,180,0,255
+frame 1 64x48 t 0.10
+measureText 28.00
+getImageData bg 1x1 16,32,48,255
+getImageData fg 1x1 230,180,0,255

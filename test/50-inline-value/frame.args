@@ -1,0 +1,6 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# The same run as test/10-first, written with "--name=value" instead of
+# "--name value". The output has to be identical, so this test shares that
+# golden instead of carrying its own copy of the numbers.
+--frame=frame.js --frames=2 --width=64 --height=48 --fps=10 --unpaced

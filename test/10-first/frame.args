@@ -1,0 +1,8 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# The output is compared with frame.stdout. Two frames, unpaced and at a fixed
+# size, so the run is fast and every printed number is deterministic.
+#
+# --unpaced matters here: without it the generator draws in real time and two
+# frames at 10 fps would take two tenths of a second of sleeping.
+--frame frame.js --frames 2 --width 64 --height 48 --fps 10 --unpaced

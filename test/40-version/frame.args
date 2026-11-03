@@ -1,0 +1,5 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# --version needs no frame script and prints to stdout, so the golden is one
+# line and the run renders nothing.
+--version

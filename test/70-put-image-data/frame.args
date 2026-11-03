@@ -1,0 +1,7 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# The script writes RGBA blocks with putImageData and reads every pixel back
+# with getImageData, so the golden holds pixels and not intentions: the
+# transform, globalAlpha and the composite operation must not reach the block,
+# and the translucent pixel must survive as 255,255,255,128.
+--frame frame.js --frames 1 --width 300 --height 200 --fps 10 --unpaced

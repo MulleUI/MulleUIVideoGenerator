@@ -1,0 +1,14 @@
+ok red 255,0,0,255
+ok green 0,255,0,255
+ok blue 0,0,255,255
+ok half-white 255,255,255,128
+ok outside 16,16,20,255
+ok no-transform 255,0,0,255
+ok no-alpha 255,0,0,255
+ok no-composite 255,0,0,255
+ok dirty-origin 16,16,20,255
+ok dirty-pixel 255,255,255,128
+ok fillStyle 0,255,0,255
+ok roundtrip-red 255,0,0,255
+ok roundtrip-white 255,255,255,128
+failures 0

@@ -1,0 +1,6 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# The image is a 32x32 PNG with red, green / blue, yellow quadrants sitting next
+# to this script, which loadImage() reads by path. The script probes the canvas
+# with getImageData, so the golden holds pixels and not intentions.
+--frame frame.js --frames 1 --width 64 --height 64 --fps 10 --unpaced

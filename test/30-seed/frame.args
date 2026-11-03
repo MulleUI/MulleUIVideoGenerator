@@ -1,0 +1,9 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# The output is compared with frame.stdout. Two frames at a fixed seed: the
+# golden holds the exact numbers Math.random produced, so a change to the
+# generator, to --seed or to the PRNG shows up as a diff and not as a demo that
+# "looks different".
+#
+# --unpaced keeps the run fast, --seed is the whole point of the test.
+--frame frame.js --frames 2 --width 32 --height 24 --fps 10 --unpaced --seed 42
