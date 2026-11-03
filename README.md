@@ -175,10 +175,9 @@ still encode on the render thread.
 Build the measured configuration with
 `mulle-sde craft --build-style Release`.
 
-`bench/stream-fps.py` measures that table, together with the encode and
-readback costs above, and prints the frame gaps next to the rates, so a row is
-re-measured and not remembered. `bench/README.md` describes its modes and the
-three ways a viewer can miss frames.
+The numbers above were measured on 2026-11-03 from a Release build with one
+MJPEG viewer attached, timing the arrival of each complete JPEG part instead of
+trusting the generator's own counters.
 
 Frames are not queued for a slow viewer either. Every viewer has one frame in
 flight; a viewer that has not finished it is skipped until it has, so a viewer
@@ -194,6 +193,37 @@ stop, as they are for a recording. A viewer that is still taking a frame gets
 up to half a second to finish it before the sockets close, so the last picture
 is not cut off in the middle of a JPEG when a run ends while a viewer is a
 little behind.
+
+## Known frame drops
+
+Three things can make a viewer see fewer frames than a run emitted. Two are by
+design; the third was a defect and is fixed.
+
+**A late viewer misses the frames drawn before it was attached.** The bitmap is
+dropped without encoding while no viewer is registered, and registration takes
+as long as a connect, a request and a caster poll. On this machine the first
+frame reaches a viewer 0.11 s after process start, six frames at 60 fps, so a
+viewer that attaches two seconds into a run gets 57 frames in that first
+partial second and exactly 60 in every second after it. That is why a ten
+second run can deliver 596 of 600 frames while the run itself is fine.
+
+**A full pipeline drops the newest frame.** When the encoder or the caster
+queue already holds `UIVideoGeneratorStreamPipelineDepth` frames, the frame is
+skipped, and a viewer that has not finished its previous frame is skipped too.
+That is by design: an unpaced run draws 1200 frames in 1.16 s, delivers 202 and
+drops 998. In a paced run with headroom, an 800x600 JPEG takes about 5 ms of an
+8 ms slice at 120 fps, so it does not happen.
+
+**A viewer that stops reading pauses and then resumes.** A viewer read for
+1.5 s, then left the socket alone for three seconds, then read again: 90 frames
+before the pause, 268 waiting in the kernel buffers, and 120 more after it read
+again, while the run emitted all 900 frames and exited 0. The part that was in
+flight when the socket filled up stays `pending`, and `-retryViewers` finishes
+it with every following frame, so a viewer that is behind is skipped — it loses
+frames, never its connection. Before that retry existed the same run froze: 90
+frames, then nothing for the remaining ten seconds. A stalled viewer is not a
+slow encoder, so a deeper queue only delays the freeze; what keeps the
+connection alive is finishing the pending bytes.
 
 ## The frame script
 
