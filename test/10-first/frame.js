@@ -6,7 +6,14 @@
 // computes from the frame number and not from a timer.
 //
 
-var ctx = $('cgContext');
+var app    = $('app');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
+
+var frame  = [app frame];
+var time   = [app time];
+var width  = canvas.width;
+var height = canvas.height;
 
 ctx.fillStyle = "#102030";
 ctx.fillRect( 0, 0, width, height);

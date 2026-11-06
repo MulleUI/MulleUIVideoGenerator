@@ -51,10 +51,33 @@
 }
 
 
-- (void) beginFrame
+- (void) beginFrameWithFrame:(NSUInteger) frame
+                        time:(double) time
+                         fps:(double) fps
 {
    _emitRequested = NO;
    _holdRequested = NO;
+   _frame         = frame;
+   _time          = time;
+   _fps           = fps;
+}
+
+
+- (NSUInteger) frame
+{
+   return( _frame);
+}
+
+
+- (double) time
+{
+   return( _time);
+}
+
+
+- (double) fps
+{
+   return( _fps);
 }
 
 
@@ -106,6 +129,18 @@
 - (void) setAutomaticEmission:(BOOL) flag
 {
    _automaticEmission = flag;
+}
+
+
+- (unsigned long) frameLimit
+{
+   return( _frameLimit);
+}
+
+
+- (void) setFrameLimit:(unsigned long) limit
+{
+   _frameLimit = limit;
 }
 
 

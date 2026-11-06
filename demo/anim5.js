@@ -13,9 +13,20 @@
 // Then check the result with: ffprobe anim5.avi
 //
 
-var ctx = $('cgContext');
+var app    = $('app');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
 
-var n       = 5;                 // frames in the animation
+var frame  = [app frame];
+var width  = canvas.width;
+var height = canvas.height;
+
+// --frames drives the animation, so the number is not repeated here. A run
+// without a limit (0) or a one frame snapshot (1) keeps the five frame default.
+var n       = [app frameLimit];
+if( n < 2)
+   n = 5;
+
 var t       = frame / (n - 1);   // 0.0 on the first frame, 1.0 on the last
 var turned  = t * Math.PI / 2;   // a quarter turn over the whole run
 
@@ -81,10 +92,3 @@ var label = "quarter turn";
 var bounds = ctx.measureText( label);
 if( bounds)
    ctx.fillText( label, width - 40 - bounds.width, height - 30);
-
-// a marker only on the last frame, so the end of the run is recognisable
-if( frame == n - 1)
-{
-   ctx.fillStyle = "#a8dadc";
-   ctx.fillRect( 0, 0, width, 4);
-}

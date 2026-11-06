@@ -1,0 +1,6 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# One frame with the default sandbox turned off. The script checks that the
+# normal Objective-C bridge, including class sends and the objc helper, is
+# available again.
+--frame frame.js --frames 1 --width 64 --height 48 --fps 10 --unpaced --no-sandbox

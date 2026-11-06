@@ -1,0 +1,311 @@
+## Build
+
+This is a [mulle-sde](//github.com/mulle-sde) project:
+
+``` sh
+mulle-sde craft --debug
+mulle-sde run -- --help
+```
+
+## Usage
+
+``` sh
+MulleUIVideoGenerator [options] <frame-script.js>
+
+   --frame <file>    frame script (same as the positional argument)
+   --setup <file>    script run once before the first frame and
+                     re-run whenever the file changes
+   --width <px>      canvas width in whole pixels (default 800)
+   --height <px>     canvas height in whole pixels (default 600)
+   --fps <hz>        frame rate, and the rate frames are drawn at (default 30)
+   --unpaced         draw as fast as the machine allows, the movie keeps the
+                     --fps rate
+   --no-clear        keep the previous frame and draw over it, for
+                     screensaver style trails
+   --frames <n>      stop after n emitted frames (0 = no limit)
+   --render-frames <n>
+                     stop after n drawn frames, even when the script holds
+                     them all (0 = no limit)
+   --start-frame <n> start at frame n, so frame and time begin there and
+                     earlier frames are neither drawn nor written
+   --seed <n>        seed Math.random, so a run that uses it can be repeated
+                     exactly
+   --strict          stop with a non-zero exit on the first script error
+   --output <file>   write the emitted frames to an AVI movie (MJPEG)
+   --snapshot <file> write the last drawn frame to a PNG instead of a
+                     movie, and draw one frame (--frames n draws n)
+   --serve           serve the emitted frames as an MJPEG stream on
+                     http://127.0.0.1:8088/ for a browser to watch
+   --serve-port <n>  the port --serve listens on (default 8088)
+   --headless        accepted and ignored, the generator always renders on
+                     the CPU
+   --version         print the version and exit
+   --help            this text
+```
+
+`--headless` is only kept so that command lines written for the windowed
+version still work. There is no windowed build to switch to.
+
+An option that takes a value accepts both spellings, `--width 800` and
+`--width=800`. A flag given an argument, `--unpaced=yes`, is a usage error
+and not a silent no-op.
+
+`Ctrl-C` and `SIGTERM` stop a run the way `[control quit]` does: the loop ends,
+the movie is finalized and the summary is written.
+
+A run of the bundled demo:
+
+``` sh
+mulle-sde run -- --setup demo/setup.js --frames 90 demo/frame.js
+```
+
+A five frame animation that exercises gradients, transforms, paths, stroke and
+fill, alpha, text and `measureText` (`ffprobe anim5.avi` should report five
+frames):
+
+``` sh
+mulle-sde run -- --setup demo/setup.js --unpaced --frames 5 --fps 10 \
+                 --width 480 --height 360 --output anim5.avi demo/anim5.js
+```
+
+## Live streaming
+
+`--serve` turns the generator into an MJPEG server instead of a file writer:
+
+``` sh
+mulle-sde run -t 0 -- --serve --setup demo/setup.js demo/frame.js
+# then open http://127.0.0.1:8088/
+```
+
+Both flags in that command line matter. `-t 0` disables the ten second timeout
+`mulle-sde run` puts on a product, which is shorter than a preview. `--setup`
+is only needed for a script with setup globals: `demo/frame.js` gets `palette`
+and `radius` from `demo/setup.js` and throws on every frame without it, which
+serves a stream of pictures of an empty canvas and a `ReferenceError` on
+stdout.
+
+The response is a `multipart/x-mixed-replace` stream of one JPEG per emitted
+frame, which a browser displays as a live image, and which VLC, `ffplay` and
+`ffmpeg -i http://127.0.0.1:8088/` accept as a video source. The JPEG comes
+from the same encoder as a movie frame, so the live picture and an `--output`
+recording of the same script agree pixel for pixel.
+
+The stream carries no timestamps, because multipart MJPEG has no place to put
+them, so `ffprobe` guesses: it reports `r_frame_rate=25/1` and
+`avg_frame_rate=0/0` for a stream that is really running at `--fps`. Passing
+the known rate as a hint is what makes the number mean something:
+
+``` sh
+ffprobe -f mjpeg -framerate 30 -show_entries stream=avg_frame_rate \
+        -of default=noprint_wrappers=1 http://127.0.0.1:8088/
+# avg_frame_rate=30/1
+```
+
+That is a claim and not a measurement — the stream cannot prove its rate — but
+it is what a player needs, and it is the same hint `ffmpeg -framerate 30 -i
+http://127.0.0.1:8088/ out.mkv` takes. A recording made with `--output` needs
+no hint: the AVI keeps the real rate.
+
+`--serve-port <n>` picks the port. The listener is loopback only and has no
+authentication, because a generator is a developer tool and not a service. The
+stream is a destination like `--output` and `--snapshot`, so those three cannot
+be combined, and a served run writes no file: the summary line reports
+`bytes=0`.
+
+The stream is a three stage pipeline. The render loop takes the screenshot and
+hands it to an encoder `MulleInvocationQueue`, which turns it into one JPEG and
+hands that to a caster queue that owns the sockets. The hand-offs carry
+objects, not payloads: the screenshot becomes a `UIBitmapImage`, which takes
+ownership of the bitmap, and the encoder passes the JPEG bytes on as an
+`NSData`. The stream itself is `<MulleObjCThreadSafe>`, so the render loop and
+both queues can message it.
+
+The render loop never waits for either stage: `sendBitmap:` enqueues and
+returns. Each queue takes up to `UIVideoGeneratorStreamPipelineDepth` (three)
+waiting frames plus the one it runs, so a short hiccup in the encoder or the
+caster costs nothing, and a long one costs frames instead of latency: when a
+queue is full the frame is dropped, and a viewer that has not finished the
+previous frame is skipped, so a viewer gets the newest picture and not a
+backlog.
+
+That depth is what a 60 Hz 800x600 stream needed: with a single frame in
+flight, readback and encode cost enough that every second picture was lost.
+
+Measured on a Release build of `demo/frame.js` with one viewer attached, over a
+ten second run:
+
+| canvas  | rate    | render loop | viewer  |
+|---------|---------|-------------|---------|
+| 320x240 | 60 fps  | 59 fps      | 60 fps  |
+| 480x360 | 60 fps  | 59 fps      | 60 fps  |
+| 640x480 | 60 fps  | 59 fps      | 60 fps  |
+| 800x600 | 60 fps  | 59 fps      | 60 fps  |
+| 800x600 | 30 fps  | 30 fps      | 30 fps  |
+| 800x600 | 120 fps | 119 fps     | 120 fps |
+
+The loop numbers are the `--fps` pacing plus the framebuffer readback, counted
+over the whole run and so including about a third of a second of setup. At
+800x600 an unpaced run renders and reads back in 0.99 ms per frame through
+`CGBitmapGetRGBABytes`, which shuffles native ARGB32 into straight RGBA without
+a float round trip; the encode takes about 7 ms per JPEG on the encoder thread,
+which is why 120 fps holds. The movie and snapshot destinations still encode on
+the render thread.
+
+The table is from `mulle-sde craft --build-style Release` on 2026-11-03, one
+MJPEG viewer attached, timing the arrival of each complete JPEG part instead of
+trusting the generator's own counters.
+
+Frames are not queued for a slow viewer either: the part of a frame that is
+still going out is retried with each following frame, so a viewer that stops
+reading loses frames but resumes when it reads again — before that retry a
+stalled viewer froze for good. A viewer that closes its connection is not an
+error, and more than eight simultaneous viewers are not accepted.
+
+A served run has no file to finalize, so it ends on `--frames`, on
+`[control quit]`, or on Ctrl-C: SIGINT and SIGTERM are turned into an ordinary
+stop, as they are for a recording. A viewer that is still taking a frame gets
+up to half a second to finish it before the sockets close, so the last picture
+is not cut off in the middle of a JPEG when a run ends while a viewer is a
+little behind.
+
+## Known frame drops
+
+A late viewer misses the frames drawn before it was attached: the bitmap is
+dropped unencoded while no viewer is registered, and registration takes as long
+as a connect and a request, so the first frame arrives about 0.11 s into the
+run. A ten second run at 60 fps therefore delivers 596 of 600 frames while the
+run itself is fine. A full pipeline drops the newest frame instead of queueing
+it: an unpaced run draws 1200 frames in 1.16 s and delivers 202. Both are by
+design.
+
+A viewer that stops reading is the case that was a defect. One that read for
+1.5 s, left the socket alone for three seconds and then read again saw 90
+frames, 268 buffered and 120 more, while the run emitted all 900 and exited 0.
+The part in flight when the socket filled up stays `pending` and `-retryViewers`
+finishes it with the next frame, so a viewer that is behind loses frames, never
+its connection. A deeper queue would only delay the freeze; what keeps the
+connection alive is finishing the pending bytes.
+
+## Video output
+
+The movie gets exactly the frames the control object emitted, at the `--fps`
+rate, so `--frames n` produces a file of `n` frames:
+
+``` sh
+mulle-sde run -- --setup demo/setup.js --frames 90 --output demo.avi demo/frame.js
+ffprobe demo.avi
+```
+
+Without `--output` nothing is written and the run only renders, which is
+useful to check that a script runs without leaving files behind.
+
+The writer is opened with the size of the first emitted frame, and the frame is
+taken with `-[CGContext framebufferBitmap]`, the same screenshot call a window
+backend answers: the context is read back whole, with no window framebuffer, no
+`glReadPixels` and no cropping. The backend is named once, where the context is
+created, and nowhere else. Frames of a different size are scaled to the movie.
+
+The file is finalized when the application stops — `--frames`, `[control
+quit]`, Ctrl-C or `SIGTERM` — and that is when the AVI index is written; an
+interrupted run prints `MulleUIVideoGenerator: signal N, stopping` before the
+summary. Only a process killed without a chance to react, `SIGKILL`, leaves a
+movie unfinalized. If the movie cannot be opened,
+written or finalized, the run stops at that frame and exits non-zero, so a
+batch render cannot mistake a missing or truncated file for success.
+
+The same holds for a run that emits nothing at all: `--output` names a movie,
+and a script that holds every frame writes no movie, so such a run exits `3`
+instead of leaving the caller with an exit code and no file. The summary line
+shows it as `emitted=0 bytes=0` either way.
+
+The layer's `-setOutputFileUTF8String:` finalizes the previous movie first, so
+a run that switches files yields one finalized movie per file.
+
+## Single frame snapshots
+
+A whole movie is a clumsy way to find out what a frame looks like. `--snapshot`
+writes a PNG instead of an AVI, and draws a single frame:
+
+``` sh
+mulle-sde run -- --snapshot frame.png demo/frame.js
+ffplay frame.png
+```
+
+The file holds the frame that was drawn last, so `--frames n` renders a
+buildup first and the PNG shows where it ended. Combined with `--no-clear`
+that is the screensaver trail after ten seconds:
+
+``` sh
+mulle-sde run -- --no-clear --frames 300 --snapshot trail.png demo/screensaver.js
+```
+
+`--snapshot` and `--output` describe different destinations and cannot be
+combined; the run refuses rather than guessing.
+
+For a snapshot, `--frames` counts *drawn* frames and not emitted ones, because
+the image is whatever the canvas holds when the loop stops. A script that
+holds its frames therefore still terminates, and a run whose last frame was
+held exits non-zero with `no emitted frame to write` instead of writing an
+image of a frame it did not want kept.
+
+## Frame pacing
+
+One frame every `1 / fps` seconds, so `time` is the wall clock time of the run
+and an edit lands in the frame that matches the moment it was saved: `--fps 5`
+gives two seconds of screen time per second of editing. The deadline is
+absolute (`start + frame / fps`), so a slow frame does not push the run behind.
+A batch run, where no one watches, passes `--unpaced`; the movie keeps the
+`--fps` rate either way.
+
+## Run summary
+
+Every run prints one line on stderr when the loop is done:
+
+``` sh
+frames=300 emitted=300 errors=0 bytes=36864000
+```
+
+| Field     | Meaning                                                       |
+|-----------|---------------------------------------------------------------|
+| `frames`  | frames drawn, so `--frames 0` + `[control quit]` is visible     |
+| `emitted` | frames the control object kept, which is what the movie has    |
+| `errors`  | script runs that returned an error, setup and frame together   |
+| `bytes`   | size of the written file, `0` when nothing was written         |
+
+It goes to stderr because stdout belongs to the script's `print`, and it is
+printed after the file is finalized, so `bytes` is the size of the finished
+file and `frames=… emitted=… errors=…` a one-line assertion for a scripted
+render.
+
+A snapshot run names the image and its pixel size before the summary, so the
+dimensions are visible without opening the file:
+
+``` sh
+MulleUIVideoGenerator: wrote "frame.png" 64x48
+frames=1 emitted=1 errors=0 bytes=155
+```
+
+## Exit codes
+
+| Code | Meaning                                                           |
+|------|-------------------------------------------------------------------|
+| `0`  | the run did what was asked                                        |
+| `1`  | usage error, nothing was rendered                                 |
+| `2`  | a script error stopped the run (`--strict`)                       |
+| `3`  | the movie, image or stream could not be opened, written or finalized, or `--output` produced no frame |
+
+An IO failure exits `3` even when `--strict` tripped as well, because a missing
+or truncated file is the failure a caller has to act on. Script errors without
+`--strict` do not change the exit code, they are counted in the summary line.
+
+An interrupted run is not a failure: once its destination is finalized it exits
+`0`.
+
+## Setup script and hot reload
+
+The setup script (`--setup`) shares the interpreter with the frame script, so
+globals, images and fonts prepared there survive into every frame. It is
+watched by modification time and size and re-run when the file changes.
+
+The frame script is read from disk on every frame. Saving an edited frame
+script is therefore all it takes to steer a running generator.

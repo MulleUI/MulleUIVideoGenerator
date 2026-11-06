@@ -10,7 +10,13 @@
 // actually drawn, not what the script meant to draw.
 //
 
-var ctx = $('cgContext');
+var app    = $('app');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
+
+var frame  = [app frame];
+var width  = canvas.width;
+var height = canvas.height;
 
 var size = 6;
 var y    = 20;

@@ -1,0 +1,354 @@
+## The frame script
+
+The generator sets these globals before every run:
+
+| Global          | Meaning                                                    |
+|-----------------|------------------------------------------------------------|
+| `frame`         | render frame, 0 unless `--start-frame`, advanced on every draw |
+| `time`          | `frame / fps` in seconds, so a run is reproducible          |
+| `fps`           | the frame rate passed to `--fps`                            |
+| `width`         | canvas width in points                                      |
+| `height`        | canvas height in points                                     |
+
+`--start-frame n` starts the run at frame `n`: `frame` and `time` begin there
+and the frames before it are neither drawn nor written. A long animation can
+be looked at the interesting moment instead of being rendered from zero
+(`time` is still `frame / fps`, so a run of `n` frames takes `n / fps` seconds
+and not `(start + n) / fps`).
+
+### A script has no end
+
+A frame script is a frame callback and not a program. It is read from disk and
+run from top to bottom once per frame with fresh globals, and it never
+"finishes": there is no duration, no last frame and no end of an animation
+that the generator knows about. The next frame simply follows, and the script
+runs again.
+
+A run is therefore endless unless something stops it, and there are only four
+things that do:
+
+| Stops the run              | Where                                       |
+|----------------------------|---------------------------------------------|
+| `--frames` / `--render-frames` | the command line, `0` means no limit    |
+| `[control quit]`           | the script                                  |
+| a write failure            | `--output` or `--serve`                     |
+| a script error             | only with `--strict`                        |
+
+`--frames 0` is the default, so a run outlives the animation. `--frames` and
+`--start-frame` do not rewind anything either: `frame` and `time` count up for
+as long as the process lives, so frame 500 is frame 500 whether a bounded run
+or an endless one drew it.
+
+That is what `--serve` relies on: a preview runs until the viewer or the
+generator is closed. A recording cannot rely on it, because the AVI index is
+written when the loop ends (see [Video output](#video-output)), so give a movie
+a `--frames` limit instead of closing the process.
+
+Since the counters only grow, "looping" is not something the generator does:
+it will happily draw frame 100000, it just will not draw frame 0 again. A
+script that wants the same pictures to recur has to say so itself.
+
+### Periodic motion
+
+Take the current frame modulo the length of the cycle in frames, and the
+remainder is a phase that runs from 0 to 1 and starts over. That is the whole
+trick, and it inherits the exactness of the counter: no drift, no accumulated
+rounding, and frame 0 and frame `period` are the same phase.
+
+``` js
+var ctx = $('cgContext');
+
+var period = fps * 4;                       // one cycle every four seconds
+var phase  = ( frame % period) / period;    // 0.0 .. 1.0, then around again
+var angle  = phase * Math.PI * 2;           // one turn per cycle
+
+// a full repaint, because the canvas is cleared before every frame anyway
+var sky = ctx.createLinearGradient( 0, 0, 0, height);
+sky.addColorStop( 0, "#0b1d33");
+sky.addColorStop( 1, "#2e5f78");
+ctx.fillStyle = sky;
+ctx.fillRect( 0, 0, width, height);
+
+ctx.fillStyle = "#e6b400";
+ctx.beginPath();
+ctx.arc( width / 2 + Math.cos( angle) * width / 3,
+         height / 2 + Math.sin( angle) * height / 3, 18, 0, Math.PI * 2, true);
+ctx.fill();
+
+// the phase and not the frame number, so the label repeats with the motion
+ctx.fillStyle = "white";
+ctx.font = "20px sans";
+ctx.fillText( "phase " + phase.toFixed( 2), 24, height - 24);
+```
+
+`frame % period` yields `period` distinct frames: `period - 1` is the last one
+and `period` draws the same picture as `0`. So a movie that should loop
+seamlessly is recorded with `--frames period`, and its last frame is the one
+before the repeat, which is what a looping player needs.
+
+`time` works too — `Math.sin( time * 2)` is a continuous wave — but its period
+is in seconds and only lines up with frames when `fps * seconds` is a whole
+number. Modulo on `frame` is exact by construction. Mixing the two is the
+useful part: `phase` for whatever has to repeat, `time` for something that
+drifts across cycles, as `demo/screensaver.js` does with its veil colour.
+
+One caveat about limits: `--frames` counts *emitted* frames and
+`--render-frames` counts drawn ones, so a script that holds some frames needs
+`--render-frames period` to end on a cycle boundary.
+
+The canvas is fetched by name, like in the other MulleGraphicsJS demos:
+
+``` js
+var ctx = $('cgContext');
+
+ctx.fillStyle = "white";
+ctx.fillRect( 0, 0, width, height);
+
+ctx.fillStyle = "red";
+ctx.beginPath();
+ctx.arc( width / 2 + Math.sin( time) * 100, height / 2, 40, 0, Math.PI * 2, true);
+ctx.fill();
+```
+
+Everything MulleGraphicsJS exposes is available: the canvas methods
+(`fillRect`, `arc`, `bezierCurveTo`, `fillText`, gradients, patterns,
+`drawImage`, ...), the `cg*` global drawing functions, and the Objective-C
+bridge. The generator is reachable as `CALayer` and, as a convenience, the
+`sans` font is resolved through the context before the script runs.
+
+## Frame emission
+
+Every rendered frame counts as an output frame by default. A script that wants
+to decide for itself sends messages to the control object:
+
+``` js
+var control = $('control');
+
+[control setAutomaticEmission: false];   // only frames with [control emit] count
+
+if( ready)
+   [control emit];                      // keep this one
+else
+   [control hold];                      // never keep this one
+
+[control quit];                         // stop the application
+```
+
+`--frames n` stops the application after `n` emitted frames, which is also how
+a scripted run is ended deterministically. `hold` wins over `emit` for the
+current frame, and `--frames 0` means no limit.
+
+The same budget is readable from the script: `var budget = [control frameLimit];`
+is what `--frames` was given, `0` when there is no limit, so an animation of
+known length can scale itself to the run instead of repeating the number in the
+source. `--snapshot` reports `1`, because that run draws a single frame.
+
+`--render-frames n` limits the frames that are *drawn*, whether or not the
+script emitted them. A script that holds every frame never reaches an emitted
+limit, so `--frames` alone would loop forever; `--render-frames` ends it, and
+the movie gets the frames that were actually emitted.
+
+## Clearing and overdraw
+
+The canvas is cleared to black before every frame with the generic framebuffer
+clear, the same call a window backend answers, so each frame starts empty and a
+script only has to draw what is new in it. A scissor the previous frame left
+behind does not shrink the wipe.
+
+`--no-clear` keeps the previous frame instead. A script that does not repaint
+the whole background then accumulates drawing, which is the screensaver mode:
+draw a moving shape and veil the canvas with a translucent fill each frame.
+
+``` js
+var ctx = $('cgContext');
+
+ctx.fillStyle = "black";
+ctx.globalAlpha = 0.05;      // the trail fades out instead of vanishing
+ctx.fillRect( 0, 0, width, height);
+ctx.globalAlpha = 1.0;
+
+ctx.fillStyle = "#a8dadc";
+ctx.beginPath();
+ctx.arc( width / 2 + Math.sin( time) * width / 3, height / 2, 12, 0, Math.PI * 2, true);
+ctx.fill();
+```
+
+A script can steer the same thing at runtime:
+
+``` js
+var control = $('control');
+
+[control setClearsFramebuffer: NO];    // keep what the last frame drew
+[control clear];                       // wipe once, before the next frame
+```
+
+`[control clear]` is how a trail that has filled the canvas starts over, for
+example `if( frame % 300 == 0) [control clear];`. Clearing happens before the
+setup script runs, so a setup script that draws is not erased by it.
+
+The bundled `demo/screensaver.js` is that effect and is meant to be run with
+the flag:
+
+``` sh
+mulle-sde run -- --no-clear --frames 300 --output screensaver.avi \
+                 demo/screensaver.js
+```
+
+## Textures
+
+`loadImage()` takes a path, relative to the working directory, as well as a
+name the host registered. MulleGraphicsJS reads the file through `CGImage` and
+keeps the image under that path, so a frame script that calls it on every frame
+pays for a lookup and not for a decode:
+
+``` js
+var ctx   = $('cgContext');
+var image = loadImage( "demo/texture.png");
+
+ctx.drawImage( image, 0, 0);                        // 1:1 at the origin
+ctx.drawImage( image, 100, 40, 200, 200);           // scaled into a rect
+```
+
+`image.width`, `image.height` and `image.flags` describe what was loaded, and a
+second argument sets the repetition (`"repeat"`, `"repeat-x"`, ...). It returns
+`undefined` when the file can not be read, with one line on stderr, so a script
+can say so instead of silently drawing nothing:
+
+``` js
+if( ! image)
+   ctx.fillText( "no texture", 16, 16);
+```
+
+The file is read on the first call and not per frame, so a file replaced during
+a run does not change the frames halfway. `demo/texture.js` draws one with
+`drawImage`, both 1:1 and scaled:
+
+``` sh
+mulle-sde run -- --frames 120 --output texture.avi demo/texture.js
+```
+
+`demo/texture.png` is a 128x127 PNG of the Mulle seal, taken from
+`MulleUIWindow/mulle-tiny-logo-255x256.png`: fine lines and lettering, so a
+frame the demo produced shows whether the file itself arrived intact, and
+visible aliasing, so scaling and turning are easy to see. `demo/texture.js`
+draws it once, scaled to fit the page with its aspect ratio kept, and then five
+times more as small turning copies — one decode, six draws.
+
+`test/60-texture` keeps its own 32x32 quadrant PNG next to the script, because
+four flat colours make it plain which part of the image lands where. It probes
+those pixels with `getImageData`, unscaled and scaled, and pins them.
+
+`putImageData( img, dx, dy)` is the inverse: it takes the same
+`{ width, height, data }` block and replaces those canvas pixels. The transform,
+`globalAlpha` and `globalCompositeOperation` are ignored, so a script writes
+exactly the bytes it computed, alpha included. `test/70-put-image-data` writes
+a block, reads every pixel back and pins the result, a half-transparent pixel
+and a `getImageData` round trip among them.
+
+`globalAlpha` does not reach `drawImage` in the current MulleGraphicsJS bridge:
+it builds the fill pattern with a fixed alpha, so a dimmed image is a low-alpha
+`fillRect` over it, not a `globalAlpha` set before the draw. That is a bridge
+limitation and not a canvas rule; the Cairo backend is not involved.
+
+## Fonts
+
+Eight faces are compiled into the backend and need no file on disk: `sans`,
+`sans-bold`, `sans-italic`, `mono`, `symbols`, `symbols2`, `icons` (entypo) and
+`emoji` (Noto Emoji, monochrome). They are the same faces the NanoVG backend
+carries, so a script naming them renders the same way on both. A name outside
+that list is looked up in the system fonts, and `loadFont` is for everything
+else.
+
+`loadFont( path, name)` loads a font file — through FreeType in the Cairo
+backend — and registers it under `name`. That name is what `ctx.font` selects
+afterwards, and it is what `loadFont` returns. A file that can not be read
+returns `undefined`, with one line on stderr:
+
+``` js
+var face = loadFont( "/usr/share/fonts/truetype/lato/Lato-Medium.ttf", "demo");
+
+ctx.font = "48px " + face;
+ctx.fillText( "loaded from a file", 24, 80);
+```
+
+The file is read on the first call and stays in the context's font map, so a
+frame script that loads on every frame does not read it again. `demo/font.js`
+tries `demo/fonts/font.ttf` first and then a few common system locations, so it
+runs out of the box and picks up your own font when you drop one in:
+
+``` sh
+mulle-sde run -- --frames 120 --output font.avi demo/font.js
+```
+
+The demo draws the same line at five sizes and uses `measureText` to fit a box
+around a moving label. It prints the face it settled on once, on the first
+frame.
+
+## Text layout
+
+`cgTextBox( context, x, y, breakRowWidth, text)` draws a paragraph: it breaks
+the text at word boundaries so that no row is wider than `breakRowWidth`, and
+steps down by the font size times the line height. The face is the one the last
+`ctx.font` selected, so a font loaded by `loadFont` is all it takes. The line
+height is a multiplier, set with `cgTextLineHeight( context, 1.45)`. Like every
+`cg*` global, both take the canvas object from `$('cgContext')` as their first
+argument — `$('CGContext')` is the bare Objective-C object and is not accepted,
+the call then quietly does nothing:
+
+``` js
+var ctx = $('cgContext');
+
+var face = loadFont( "/usr/share/fonts/truetype/lato/Lato-Medium.ttf", "demo");
+
+ctx.font = "17px " + face;
+cgTextLineHeight( ctx, 1.45);
+cgTextBox( ctx, 48, 120, 420, paragraph);
+```
+
+`ctx.fillStyle` sets the text colour as well as the fill colour, so set it
+after painting the background and the paragraph comes out in it.
+
+`demo/layout.js` wraps the same text into a wide and a narrow column, so the
+break width is the only thing that differs between them, and draws a guide at
+each break width so the wrapping is visible:
+
+``` sh
+mulle-sde run -- --frames 60 --output layout.avi demo/layout.js
+```
+
+## Random numbers
+
+`Math.random` is seeded once per process. Without `--seed` the first call
+seeds itself from the clock, so two runs of a demo that draws randomly differ,
+which is what a screensaver wants. With `--seed` the sequence is pinned and a
+run can be repeated:
+
+``` sh
+mulle-sde run -- --unpaced --frames 5 --seed 42 --output a.avi demo/anim5.js
+mulle-sde run -- --unpaced --frames 5 --seed 42 --output b.avi demo/anim5.js
+```
+
+Both movies are the same. The numbers come from a small PRNG in
+MulleGraphicsJS and not from `rand()`, so a seed produces the same sequence on
+every platform and not only on the machine it was recorded on. `0` is a seed
+like any other.
+
+The sequence belongs to the process, not to a frame: it continues across
+frames, so frame 10 does not restart it. `--start-frame` does not rewind it
+either, since the frames before the start are not drawn.
+
+## Script errors
+
+If a script throws, MulleJS prints the error and its position and the run keeps
+going, so an edit can fix it without restarting. An interactive run wants that;
+a batch run would silently record hundreds of empty frames and exit 0.
+
+`--strict` stops at the first script error and exits non-zero. The frame that
+was being drawn is still kept — it is already on the canvas — so the snapshot
+shows how far the script got before it failed.
+
+## Reference
+
+`HOWTO-JAVASCRIPT.md` is the reference for writing one: a tutorial that builds a
+first frame step by step, then the calls grouped by drawing, text, images and
+pixels, with the drawing space, the `cg*` globals and the control object.

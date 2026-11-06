@@ -16,7 +16,13 @@
 //    mulle-sde run -- --frames 300 --output plasma.avi demo/plasma.js
 //
 
-var ctx = $('cgContext');
+var app    = $('app');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
+
+var time   = [app time];
+var width  = canvas.width;
+var height = canvas.height;
 
 var cell  = 40;        // plasma resolution
 var steps = 64;        // palette entries

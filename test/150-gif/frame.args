@@ -1,0 +1,6 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# 30 Hz drawing and 2 Hz output means frames 0, 15 and 30 are written, while
+# the other drawn frames are only painted. --frames counts the three GIF
+# frames, not the 31 frames that the render loop drew.
+--frame frame.js --frames 3 --width 32 --height 24 --fps 30 --output-fps 2 --unpaced --output out.gif

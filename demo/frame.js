@@ -1,14 +1,19 @@
 //
-// Runs on every rendered frame. `frame`, `time`, `fps`, `width` and `height`
-// are refreshed by the generator before the script starts.
+// Runs on every rendered frame. The run counters come from the app object and
+// the page size from the canvas, both fetched before the script starts.
 //
 // This script is read from disk on every frame, so editing it changes the
 // running window without a restart.
 //
 
-var ctx = $('cgContext');
-var control = $('control');
+var app    = $('app');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
 
+var frame  = [app frame];
+var time   = [app time];
+var width  = canvas.width;
+var height = canvas.height;
 
 ctx.fillStyle = "white";
 ctx.fillRect( 0, 0, width, height);

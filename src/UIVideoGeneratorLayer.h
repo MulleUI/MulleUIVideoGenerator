@@ -36,6 +36,7 @@
 
 @class MulleJS;
 @class UIAVIMovieWriter;
+@class UIAnimatedGIF;
 @class UIVideoGeneratorControl;
 @class UIVideoGeneratorStream;
 
@@ -51,10 +52,11 @@
 // Both scripts share one interpreter, so globals defined by the setup script
 // stay alive for the frame script.
 //
-// Every emitted frame is written to an AVI movie (MJPEG) when an output file
-// is set. The writer is opened with the size of the first emitted frame, so
-// the file is finalized by -closeOutput, which the caller should send once the
-// render loop has stopped. Frames of a different size are scaled.
+// Every emitted frame is written to an AVI movie (MJPEG), or to an animated
+// GIF when the output name ends in .gif. The writer is opened with the size of
+// the first emitted frame, so the file is finalized by -closeOutput, which the
+// caller should send once the render loop has stopped. Frames of a different
+// size are scaled.
 //
 // With a snapshot file instead of an output file, the frame the render loop
 // stopped on is written to a PNG by -writeSnapshotInContext:. That is how a
@@ -68,6 +70,7 @@
    char                     *_outputFileUTF8String;
    char                     *_snapshotFileUTF8String;
    UIAVIMovieWriter         *_writer;
+   UIAnimatedGIF            *_gifWriter;
    UIVideoGeneratorStream   *_stream;
    MulleJS                  *_js;
    UIVideoGeneratorControl  *_control;
@@ -75,8 +78,12 @@
    NSUInteger               _drawnFrames;
    NSUInteger               _emittedFrames;
    NSUInteger               _scriptErrors;
+   NSUInteger               _startFrame;
    CGFloat                  _frameRateHz;
+   CGFloat                  _outputFrameRateHz;
    long long                _setupScriptModificationTime;
+   BOOL                     _sandbox;
+   BOOL                     _sandboxFailed;
    BOOL                     _setupScriptHasRun;
    BOOL                     _writerFailed;
    BOOL                     _writerClosed;
@@ -87,13 +94,23 @@
 - (void) setFrameScriptUTF8String:(char *) s;
 - (void) setSetupScriptUTF8String:(char *) s;
 
-// NULL (the default) writes no movie
+// NULL (the default) writes no output file. A name ending in ".gif" selects
+// the animated GIF writer instead of the AVI writer.
 - (void) setOutputFileUTF8String:(char *) s;
 
 // NULL (the default) writes no image. Takes precedence over the movie: the
 // caller decides which one it wants, -writeFrameInContext: never writes an
 // image.
 - (void) setSnapshotFileUTF8String:(char *) s;
+
+//
+// The interpreter is sandboxed by default: documented app selectors only, and
+// files below the working directory. Send NO before the first frame to allow
+// the full scripting API. -sandboxFailed reports an interpreter that could not
+// be restricted; it must not be run.
+//
+- (void) setSandbox:(BOOL) flag;
+- (BOOL) sandboxFailed;
 
 //
 // Writes the frame that was rendered last as a PNG and returns NO when there
@@ -110,10 +127,10 @@
 //
 - (BOOL) startStreamOnPort:(NSUInteger) port;
 
-// finalizes the movie, safe to send more than once. Returns NO when the movie
-// could not be opened, written or finalized, which -outputError reports too.
-// The writer itself is released in -dealloc, so no frame can be written after
-// this.
+// finalizes the output, safe to send more than once. Returns NO when the
+// output could not be opened, written or finalized, which -outputError reports
+// too. The writer itself is released in -dealloc, so no frame can be written
+// after this.
 - (BOOL) closeOutput;
 
 //
@@ -124,6 +141,14 @@
 // every run warned about "varying signatures ... for setFrameRateHz:".
 //
 - (void) setFrameRateHz:(CGFloat) frameRateHz;
+
+//
+// The rate of the written file, which can be lower than the drawing rate.
+// 0 (the default) uses the frame rate above. A lower rate samples frames:
+// with 30 Hz drawing and 2 Hz output, one in fifteen drawn frames is written
+// and the file plays at 2 fps. Must not be higher than the frame rate.
+//
+- (void) setOutputFrameRateHz:(CGFloat) frameRateHz;
 
 //
 // the frame number of the first drawn frame, 0 by default. `frame` and `time`

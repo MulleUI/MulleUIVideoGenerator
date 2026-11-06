@@ -42,21 +42,6 @@
 #import <MulleVideo/MulleVideo.h>   // MulleVideo
 
 // To remove the following dependency (headers and library) completely:
-//   `mulle-sde dependency remove MulleCGCairo`
-// (Use 6D46A911-87E6-4A37-8CFC-55E3A21E80F1 instead of MulleCGCairo, if there are duplicate entries)
-//
-// You can tweak the following #import with these commands:
-//    remove #import      : `mulle-sde dependency mark MulleCGCairo no-header`
-//    rename              : `mulle-sde dependency|library set MulleCGCairo include whatever.h`
-//    reorder             : `mulle-sde dependency move MulleCGCairo <up|down>`
-//    toggle objc         : `mulle-sde dependency mark MulleCGCairo [no-]import`
-//    toggle public       : `mulle-sde dependency mark MulleCGCairo [no-]public`
-//    toggle optional     : `mulle-sde dependency mark MulleCGCairo [no-]require`
-//    remove for platform : `mulle-sde dependency mark MulleCGCairo no-platform-<uname>`
-//        (use `mulle-sourcetree-to-c --unames` to list known values)
-#import <MulleCGCairo/MulleCGCairo.h>   // MulleCGCairo
-
-// To remove the following dependency (headers and library) completely:
 //   `mulle-sde dependency remove MulleInvocationQueue`
 // (Use B092ACEF-8022-43B7-A2E1-1F247035D351 instead of MulleInvocationQueue, if there are duplicate entries)
 //
@@ -70,6 +55,36 @@
 //    remove for platform : `mulle-sde dependency mark MulleInvocationQueue no-platform-<uname>`
 //        (use `mulle-sourcetree-to-c --unames` to list known values)
 #import <MulleInvocationQueue/MulleInvocationQueue.h>   // MulleInvocationQueue
+
+// To remove the following dependency (headers and library) completely:
+//   `mulle-sde dependency remove MulleCGNanovg`
+// (Use ECE85CB3-89C2-4D9E-A9A5-899175652DCD instead of MulleCGNanovg, if there are duplicate entries)
+//
+// You can tweak the following #import with these commands:
+//    remove #import      : `mulle-sde dependency mark MulleCGNanovg no-header`
+//    rename              : `mulle-sde dependency|library set MulleCGNanovg include whatever.h`
+//    reorder             : `mulle-sde dependency move MulleCGNanovg <up|down>`
+//    toggle objc         : `mulle-sde dependency mark MulleCGNanovg [no-]import`
+//    toggle public       : `mulle-sde dependency mark MulleCGNanovg [no-]public`
+//    toggle optional     : `mulle-sde dependency mark MulleCGNanovg [no-]require`
+//    remove for platform : `mulle-sde dependency mark MulleCGNanovg no-platform-<uname>`
+//        (use `mulle-sourcetree-to-c --unames` to list known values)
+#import <MulleCGNanovg/MulleCGNanovg.h>   // MulleCGNanovg
+
+// To remove the following dependency (headers and library) completely:
+//   `mulle-sde dependency remove MulleCGNanovgGL`
+// (Use 8C83645C-6882-4E2E-9492-6D1B8C60B762 instead of MulleCGNanovgGL, if there are duplicate entries)
+//
+// You can tweak the following #import with these commands:
+//    remove #import      : `mulle-sde dependency mark MulleCGNanovgGL no-header`
+//    rename              : `mulle-sde dependency|library set MulleCGNanovgGL include whatever.h`
+//    reorder             : `mulle-sde dependency move MulleCGNanovgGL <up|down>`
+//    toggle objc         : `mulle-sde dependency mark MulleCGNanovgGL [no-]import`
+//    toggle public       : `mulle-sde dependency mark MulleCGNanovgGL [no-]public`
+//    toggle optional     : `mulle-sde dependency mark MulleCGNanovgGL [no-]require`
+//    remove for platform : `mulle-sde dependency mark MulleCGNanovgGL no-platform-<uname>`
+//        (use `mulle-sourcetree-to-c --unames` to list known values)
+#import <MulleCGNanovgGL/MulleCGNanovgGL.h>   // MulleCGNanovgGL
 
 #ifdef __has_include
 # if __has_include( "_MulleUIVideoGenerator-include.h")

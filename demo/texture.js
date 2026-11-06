@@ -15,7 +15,15 @@
 // so on the canvas instead of drawing nothing.
 //
 
-var ctx   = $('cgContext');
+var app    = $('app');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
+
+var frame  = [app frame];
+var time   = [app time];
+var width  = canvas.width;
+var height = canvas.height;
+
 var image = loadImage( "demo/texture.png");
 
 ctx.fillStyle = "#0b0d12";

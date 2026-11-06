@@ -8,13 +8,19 @@
 //
 // Run it with:
 //
-//    mulle-sde run -- --frames 60 --output layout.avi demo/layout.js
+//    mulle-sde run -- --no-sandbox --frames 60 --output layout.avi demo/layout.js
 //
 
-// the cg* globals take the canvas object as their first argument, which is
-// what $('cgContext') returns; $('CGContext') is the bare ObjC object and the
-// globals do not accept it
-var ctx = $('cgContext');
+// the cg* globals take the context as their first argument; $('ctx') is that
+// context and its canvas property carries the page size
+var app    = $('app');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
+
+var frame  = [app frame];
+var time   = [app time];
+var width  = canvas.width;
+var height = canvas.height;
 
 var candidates = [
    "demo/fonts/font.ttf",

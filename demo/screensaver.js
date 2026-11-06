@@ -15,12 +15,19 @@
 // A script can ask for the same mode itself, which is useful when the command
 // line can not be changed:
 //
-//    var control = $('control');
-//    [control setClearsFramebuffer: NO];
+//    var app = $('app');
+//    [app setClearsFramebuffer: NO];
 //
 
-var ctx     = $('cgContext');
-var control = $('control');
+var app    = $('app');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
+
+var frame  = [app frame];
+var time   = [app time];
+var fps    = [app fps];
+var width  = canvas.width;
+var height = canvas.height;
 
 var palette = [
    "#e63946",
@@ -106,4 +113,4 @@ for( var i = 0; i < arms; i++)
 // uniform smear. -clear acts before the next frame, so the arms start over on
 // an empty canvas.
 if( frame > 0 && frame % ( fps * 5) == 0)
-   [control clear];
+   [app clear];

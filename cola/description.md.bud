@@ -1,0 +1,22 @@
+MulleUIVideoGenerator is the executable an agent starts to steer MulleUI
+graphics with nothing but a JavaScript file. It creates a bitmap context,
+hands the context to MulleJS as an HTML5-canvas-style `cgContext`, and runs
+the frame script again on every frame. Editing the script changes the
+running render, there is no compile step.
+
+There is no window and no UIApplication: the context rasterizes on the CPU,
+so a run needs no display, no GPU and no window server. Every emitted
+frame goes into an AVI movie (MJPEG) when `--output` names a file, so a run
+produces a movie without anything ever being displayed.
+
+## Notes
+
+- The context is the whole canvas: no title bar, no resize, so `width` and
+  `height` stay what `--width` and `--height` said. Both are rounded to whole
+  pixels, because a pixel buffer cannot hold a fraction of one.
+- This build links Cairo only, which is why it has no window backend. That is
+  a backend bug, not a property of the generator: Cairo and NanoVG currently
+  cannot share a binary because both override `-[CGContext forgetTextureID:]`
+  (see `MulleCGCairo/BUGREPORT-cairo-nanovg-coexistence.md`). Once texture
+  bookkeeping is dispatched through the backend function table, a windowed
+  build becomes possible and `--headless` has a meaning again.

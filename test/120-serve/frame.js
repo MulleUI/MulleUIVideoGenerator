@@ -3,7 +3,13 @@
 // listener and the run summary, not the pixels.
 //
 
-var ctx = $('cgContext');
+var app    = $('app');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
+
+var frame  = [app frame];
+var width  = canvas.width;
+var height = canvas.height;
 
 ctx.fillStyle = "#123456";
 ctx.fillRect( 0, 0, width, height);

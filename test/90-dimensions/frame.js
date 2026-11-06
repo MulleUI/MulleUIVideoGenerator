@@ -5,7 +5,13 @@
 // a 64.6 point canvas.
 //
 
-var ctx = $('cgContext');
+var app    = $('app');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
+
+var frame  = [app frame];
+var width  = canvas.width;
+var height = canvas.height;
 var img = ctx.getImageData( 0, 0, width, height);
 
 print( "frame " + frame + " " + width + "x" + height);

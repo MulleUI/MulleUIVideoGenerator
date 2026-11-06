@@ -1,0 +1,11 @@
+{% if not config.skipHeader %}
+{%  includes optionally "header.md.bud" %}
+{% endif %}
+
+{% includes optionally "description.md.bud" %}
+
+{% includes optionally "usage.md.bud" %}
+
+{% includes optionally "api.md.bud" %}
+
+{% includes optionally "author.md.bud" %}

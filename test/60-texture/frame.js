@@ -8,7 +8,11 @@
 // unscaled and scaled.
 //
 
-var ctx   = $('cgContext');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
+var width  = canvas.width;
+var height = canvas.height;
+
 var image = loadImage( "texture.png");
 
 print( "image " + (image ? (image.width + "x" + image.height +

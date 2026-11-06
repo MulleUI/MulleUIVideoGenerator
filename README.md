@@ -1,17 +1,32 @@
 # MulleUIVideoGenerator
 
-#### 🎬 Draws a MulleJS canvas script into an AVI movie, one script run per frame
+Part of [MulleUI](https://github.com/MulleUI) — UIKit-shaped modular GUI libraries for mulle-objc.
+
+#### 🎬 Draws a MulleJS canvas script into an AVI movie or animated GIF, one script run per frame
 
 MulleUIVideoGenerator is the executable an agent starts to steer MulleUI
 graphics with nothing but a JavaScript file. It creates a bitmap context,
-hands the context to MulleJS as an HTML5-canvas-style `cgContext`, and runs
+hands the context to MulleJS as an HTML5-canvas-style `ctx`, and runs
 the frame script again on every frame. Editing the script changes the
 running render, there is no compile step.
 
 There is no window and no UIApplication: the context rasterizes on the CPU,
 so a run needs no display, no GPU and no window server. Every emitted
-frame goes into an AVI movie (MJPEG) when `--output` names a file, so a run
-produces a movie without anything ever being displayed.
+frame goes into an AVI movie (MJPEG), or an animated GIF when the `--output`
+name ends in `.gif`, so a run produces a file without anything ever being
+displayed.
+
+## Notes
+
+- The context is the whole canvas: no title bar, no resize, so `width` and
+  `height` stay what `--width` and `--height` said. Both are rounded to whole
+  pixels, because a pixel buffer cannot hold a fraction of one.
+- This build links Cairo only, which is why it has no window backend. That is
+  a backend bug, not a property of the generator: Cairo and NanoVG currently
+  cannot share a binary because both override `-[CGContext forgetTextureID:]`
+  (see `MulleCGCairo/BUGREPORT-cairo-nanovg-coexistence.md`). Once texture
+  bookkeeping is dispatched through the backend function table, a windowed
+  build becomes possible and `--headless` has a meaning again.
 
 ## Build
 
@@ -33,8 +48,10 @@ MulleUIVideoGenerator [options] <frame-script.js>
    --width <px>      canvas width in whole pixels (default 800)
    --height <px>     canvas height in whole pixels (default 600)
    --fps <hz>        frame rate, and the rate frames are drawn at (default 30)
-   --unpaced         draw as fast as the machine allows, the movie keeps the
-                     --fps rate
+   --output-fps <hz> write only hz frames per second to --output; lower than
+                     --fps samples the drawn frames (default: the --fps rate)
+   --unpaced         draw as fast as the machine allows, the output keeps its
+                     own rate
    --no-clear        keep the previous frame and draw over it, for
                      screensaver style trails
    --frames <n>      stop after n emitted frames (0 = no limit)
@@ -46,7 +63,11 @@ MulleUIVideoGenerator [options] <frame-script.js>
    --seed <n>        seed Math.random, so a run that uses it can be repeated
                      exactly
    --strict          stop with a non-zero exit on the first script error
-   --output <file>   write the emitted frames to an AVI movie (MJPEG)
+   --no-sandbox      disable the default restricted API; allow class sends,
+                     the objc_* helpers, and loadImage/loadFont paths
+                     outside the working directory
+   --output <file>   write the emitted frames to an AVI movie (MJPEG), or
+                     to an animated GIF when <file> ends in .gif
    --snapshot <file> write the last drawn frame to a PNG instead of a
                      movie, and draw one frame (--frames n draws n)
    --serve           serve the emitted frames as an MJPEG stream on
@@ -65,8 +86,8 @@ An option that takes a value accepts both spellings, `--width 800` and
 `--width=800`. A flag given an argument, `--unpaced=yes`, is a usage error
 and not a silent no-op.
 
-`Ctrl-C` and `SIGTERM` stop a run the way `[control quit]` does: the loop ends,
-the movie is finalized and the summary is written.
+`Ctrl-C` and `SIGTERM` stop a run the way `[app quit]` does: the loop ends,
+the output is finalized and the summary is written.
 
 A run of the bundled demo:
 
@@ -94,7 +115,7 @@ mulle-sde run -t 0 -- --serve --setup demo/setup.js demo/frame.js
 
 Both flags in that command line matter. `-t 0` disables the ten second timeout
 `mulle-sde run` puts on a product, which is shorter than a preview. `--setup`
-is only needed for a script with setup globals: `demo/frame.js` gets `palette`
+is only needed for a script whose setup defines variables: `demo/frame.js` gets `palette`
 and `radius` from `demo/setup.js` and throws on every frame without it, which
 serves a stream of pictures of an empty canvas and a `ReferenceError` on
 stdout.
@@ -177,7 +198,7 @@ stalled viewer froze for good. A viewer that closes its connection is not an
 error, and more than eight simultaneous viewers are not accepted.
 
 A served run has no file to finalize, so it ends on `--frames`, on
-`[control quit]`, or on Ctrl-C: SIGINT and SIGTERM are turned into an ordinary
+`[app quit]`, or on Ctrl-C: SIGINT and SIGTERM are turned into an ordinary
 stop, as they are for a recording. A viewer that is still taking a frame gets
 up to half a second to finish it before the sockets close, so the last picture
 is not cut off in the middle of a JPEG when a run ends while a viewer is a
@@ -201,17 +222,200 @@ finishes it with the next frame, so a viewer that is behind loses frames, never
 its connection. A deeper queue would only delay the freeze; what keeps the
 connection alive is finishing the pending bytes.
 
+## Video output
+
+Without `--output-fps`, the movie gets exactly the frames the app object
+emitted, at the `--fps` rate, so `--frames n` produces a file of `n` frames:
+
+``` sh
+mulle-sde run -- --setup demo/setup.js --frames 90 --output demo.avi demo/frame.js
+ffprobe demo.avi
+```
+
+`--output-fps` writes fewer frames than are drawn, at its own rate. With
+`--fps 30 --output-fps 2`, the script still runs 30 times per second, but only
+frames 0, 15, 30, ... reach the file, which plays at 2 fps and takes the same
+wall-clock time as the run. `--frames` still counts the frames in the file, so
+`--frames 10` with that pair draws 150 frames and writes 10. The output rate
+cannot be higher than `--fps`, and it needs `--output`.
+
+Without `--output` nothing is written and the run only renders, which is
+useful to check that a script runs without leaving files behind.
+
+The writer is opened with the size of the first emitted frame, and the frame is
+taken with `-[CGContext framebufferBitmap]`, the same screenshot call a window
+backend answers: the context is read back whole, with no window framebuffer, no
+`glReadPixels` and no cropping. The backend is named once, where the context is
+created, and nowhere else. Frames of a different size are scaled to the output.
+
+The file is finalized when the application stops — `--frames`, `[app
+quit]`, Ctrl-C or `SIGTERM` — and that is when the AVI index or the GIF
+trailer is written; an interrupted run prints
+`MulleUIVideoGenerator: signal N, stopping` before the summary. Only a process
+killed without a chance to react, `SIGKILL`, leaves a file unfinalized. If the
+output cannot be opened, written or finalized, the run stops at that frame and
+exits non-zero, so a batch render cannot mistake a missing or truncated file
+for success.
+
+The same holds for a run that emits nothing at all: `--output` names an output
+file, and a script that holds every frame writes no file, so such a run exits
+`3` instead of leaving the caller with an exit code and no file. The summary
+line shows it as `emitted=0 bytes=0` either way.
+
+The layer's `-setOutputFileUTF8String:` finalizes the previous output first, so
+a run that switches files yields one finalized file per name.
+
+## Animated GIF output
+
+An `--output` name ending in `.gif` selects the animated GIF writer instead of
+the AVI writer. The same `--frames` limit applies, and `--output-fps` sets the
+delay between GIF frames:
+
+``` sh
+mulle-sde run -- --setup demo/setup.js --frames 10 --fps 30 \
+                 --output-fps 2 --output anim.gif demo/frame.js
+identify anim.gif
+```
+
+That run draws 150 frames and writes a 10 frame GIF, each held for half a
+second. `identify` reports `10 frames` and `50 ticks` per frame, which is
+`1 / 2` seconds. A GIF written without `--output-fps` uses the `--fps` rate.
+
+The writer is the existing `UIAnimatedGIF` from MulleImage. It loops forever,
+scales frames of a different size to the first frame's size, and is finalized
+when the run stops. The run summary counts GIF frames in `emitted`, so it is
+still a one-line assertion for a scripted render.
+
+## Single frame snapshots
+
+A whole movie is a clumsy way to find out what a frame looks like. `--snapshot`
+writes a PNG instead of an AVI, and draws a single frame:
+
+``` sh
+mulle-sde run -- --snapshot frame.png demo/frame.js
+ffplay frame.png
+```
+
+The file holds the frame that was drawn last, so `--frames n` renders a
+buildup first and the PNG shows where it ended. Combined with `--no-clear`
+that is the screensaver trail after ten seconds:
+
+``` sh
+mulle-sde run -- --no-clear --frames 300 --snapshot trail.png demo/screensaver.js
+```
+
+`--snapshot` and `--output` describe different destinations and cannot be
+combined; the run refuses rather than guessing.
+
+For a snapshot, `--frames` counts *drawn* frames and not emitted ones, because
+the image is whatever the canvas holds when the loop stops. A script that
+holds its frames therefore still terminates, and a run whose last frame was
+held exits non-zero with `no emitted frame to write` instead of writing an
+image of a frame it did not want kept.
+
+## Frame pacing
+
+One frame every `1 / fps` seconds, so `time` is the wall clock time of the run
+and an edit lands in the frame that matches the moment it was saved: `--fps 5`
+gives two seconds of screen time per second of editing. The deadline is
+absolute (`start + frame / fps`), so a slow frame does not push the run behind.
+A batch run, where no one watches, passes `--unpaced`; the output keeps the
+`--fps` rate either way, unless `--output-fps` asks for a lower one.
+
+## Run summary
+
+Every run prints one line on stderr when the loop is done:
+
+``` sh
+frames=300 emitted=300 errors=0 bytes=36864000
+```
+
+| Field     | Meaning                                                       |
+|-----------|---------------------------------------------------------------|
+| `frames`  | frames drawn, so `--frames 0` + `[app quit]` is visible         |
+| `emitted` | frames written to the output, after any `--output-fps` sampling |
+| `errors`  | script runs that returned an error, setup and frame together   |
+| `bytes`   | size of the written file, `0` when nothing was written         |
+
+It goes to stderr because stdout belongs to the script's `print`, and it is
+printed after the file is finalized, so `bytes` is the size of the finished
+file and `frames=… emitted=… errors=…` a one-line assertion for a scripted
+render.
+
+A snapshot run names the image and its pixel size before the summary, so the
+dimensions are visible without opening the file:
+
+``` sh
+MulleUIVideoGenerator: wrote "frame.png" 64x48
+frames=1 emitted=1 errors=0 bytes=155
+```
+
+## Exit codes
+
+| Code | Meaning                                                           |
+|------|-------------------------------------------------------------------|
+| `0`  | the run did what was asked                                        |
+| `1`  | usage error, nothing was rendered                                 |
+| `2`  | a script error stopped the run (`--strict`)                       |
+| `3`  | the movie, GIF, image or stream could not be opened, written or finalized, or `--output` produced no frame |
+
+An IO failure exits `3` even when `--strict` tripped as well, because a missing
+or truncated file is the failure a caller has to act on. Script errors without
+`--strict` do not change the exit code, they are counted in the summary line.
+
+An interrupted run is not a failure: once its destination is finalized it exits
+`0`.
+
+## Setup script and hot reload
+
+The setup script (`--setup`) shares the interpreter with the frame script, so
+variables, images and fonts prepared there survive into every frame. It is
+watched by modification time and size and re-run when the file changes.
+
+The frame script is read from disk on every frame. Saving an edited frame
+script is therefore all it takes to steer a running generator.
+
 ## The frame script
 
-The generator sets these globals before every run:
+The generator hands the script three handles: the app, the drawing context and
+its canvas. `$()` looks a host object up by name.
 
-| Global          | Meaning                                                    |
-|-----------------|------------------------------------------------------------|
-| `frame`         | render frame, 0 unless `--start-frame`, advanced on every draw |
-| `time`          | `frame / fps` in seconds, so a run is reproducible          |
-| `fps`           | the frame rate passed to `--fps`                            |
-| `width`         | canvas width in points                                      |
-| `height`        | canvas height in points                                     |
+``` js
+var app    = $('app');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
+
+var frame  = [app frame];
+var time   = [app time];
+var fps    = [app fps];
+var width  = canvas.width;
+var height = canvas.height;
+```
+
+`frame` is the render frame, 0 unless `--start-frame`, advanced on every draw;
+`time` is `frame / fps` in seconds, so a run is reproducible; `fps` is `--fps`;
+`width` and `height` are the canvas size in points. The counters are messages on
+`app`, the size is on `canvas`.
+
+Every snippet below starts with that block unless it says otherwise.
+
+### Sandbox mode
+
+Sandboxing is on by default. It keeps the app and canvas API, but the
+interpreter does not expose the rest of Objective-C: `app` answers only the
+documented selectors (`frame`, `time`, `fps`, `frameLimit`, `setFrameLimit:`,
+`automaticEmission`, `setAutomaticEmission:`, `emit`, `hold`, `clear`,
+`clearsFramebuffer`, `setClearsFramebuffer:`, `quit` and `quitRequested`),
+bracket class sends are refused, and the `objc`, `objc_call`, `objc_get_class`,
+`objc_register_selector` and `objc_add_method` helpers are removed. `loadImage`
+and `loadFont` may only read paths that resolve below the working directory,
+including through symlinks.
+
+The mode is deliberately small and not an OS sandbox: it does not limit CPU,
+memory or output size, and it is not a substitute for running an untrusted
+render in a separate process or container. Pass `--no-sandbox` when a script
+needs a selector outside the list, a class send, or a file outside the working
+directory.
 
 `--start-frame n` starts the run at frame `n`: `frame` and `time` begin there
 and the frames before it are neither drawn nor written. A long animation can
@@ -222,7 +426,7 @@ and not `(start + n) / fps`).
 ### A script has no end
 
 A frame script is a frame callback and not a program. It is read from disk and
-run from top to bottom once per frame with fresh globals, and it never
+run from top to bottom once per frame as a fresh run of the file, and it never
 "finishes": there is no duration, no last frame and no end of an animation
 that the generator knows about. The next frame simply follows, and the script
 runs again.
@@ -233,7 +437,7 @@ things that do:
 | Stops the run              | Where                                       |
 |----------------------------|---------------------------------------------|
 | `--frames` / `--render-frames` | the command line, `0` means no limit    |
-| `[control quit]`           | the script                                  |
+| `[app quit]`               | the script                                  |
 | a write failure            | `--output` or `--serve`                     |
 | a script error             | only with `--strict`                        |
 
@@ -259,7 +463,15 @@ trick, and it inherits the exactness of the counter: no drift, no accumulated
 rounding, and frame 0 and frame `period` are the same phase.
 
 ``` js
-var ctx = $('cgContext');
+var app    = $('app');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
+
+var frame  = [app frame];
+var time   = [app time];
+var fps    = [app fps];
+var width  = canvas.width;
+var height = canvas.height;
 
 var period = fps * 4;                       // one cycle every four seconds
 var phase  = ( frame % period) / period;    // 0.0 .. 1.0, then around again
@@ -302,7 +514,15 @@ One caveat about limits: `--frames` counts *emitted* frames and
 The canvas is fetched by name, like in the other MulleGraphicsJS demos:
 
 ``` js
-var ctx = $('cgContext');
+var app    = $('app');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
+
+var frame  = [app frame];
+var time   = [app time];
+var fps    = [app fps];
+var width  = canvas.width;
+var height = canvas.height;
 
 ctx.fillStyle = "white";
 ctx.fillRect( 0, 0, width, height);
@@ -316,39 +536,40 @@ ctx.fill();
 Everything MulleGraphicsJS exposes is available: the canvas methods
 (`fillRect`, `arc`, `bezierCurveTo`, `fillText`, gradients, patterns,
 `drawImage`, ...), the `cg*` global drawing functions, and the Objective-C
-bridge. The generator is reachable as `CALayer` and, as a convenience, the
-`sans` font is resolved through the context before the script runs.
-
-`HOWTO-JAVASCRIPT.md` is the reference for writing one: an HTML5 canvas to
-MulleGraphics conversion table, the geometry conventions behind `CGRect`, the
-`cg*` globals and the control object.
+bridge. The generator itself is `$('app')`; the `sans` font is resolved through
+the context before the script runs.
 
 ## Frame emission
 
 Every rendered frame counts as an output frame by default. A script that wants
-to decide for itself sends messages to the control object:
+to decide for itself sends messages to the app object:
 
 ``` js
-var control = $('control');
+var app = $('app');
 
-[control setAutomaticEmission: false];   // only frames with [control emit] count
+[app setAutomaticEmission: false];   // only frames with [app emit] count
 
 if( ready)
-   [control emit];                      // keep this one
+   [app emit];                      // keep this one
 else
-   [control hold];                      // never keep this one
+   [app hold];                      // never keep this one
 
-[control quit];                         // stop the application
+[app quit];                         // stop the application
 ```
 
 `--frames n` stops the application after `n` emitted frames, which is also how
 a scripted run is ended deterministically. `hold` wins over `emit` for the
 current frame, and `--frames 0` means no limit.
 
+The same budget is readable from the script: `var budget = [app frameLimit];`
+is what `--frames` was given, `0` when there is no limit, so an animation of
+known length can scale itself to the run instead of repeating the number in the
+source. `--snapshot` reports `1`, because that run draws a single frame.
+
 `--render-frames n` limits the frames that are *drawn*, whether or not the
 script emitted them. A script that holds every frame never reaches an emitted
 limit, so `--frames` alone would loop forever; `--render-frames` ends it, and
-the movie gets the frames that were actually emitted.
+the file gets the frames that were actually emitted.
 
 ## Clearing and overdraw
 
@@ -362,7 +583,15 @@ the whole background then accumulates drawing, which is the screensaver mode:
 draw a moving shape and veil the canvas with a translucent fill each frame.
 
 ``` js
-var ctx = $('cgContext');
+var app    = $('app');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
+
+var frame  = [app frame];
+var time   = [app time];
+var fps    = [app fps];
+var width  = canvas.width;
+var height = canvas.height;
 
 ctx.fillStyle = "black";
 ctx.globalAlpha = 0.05;      // the trail fades out instead of vanishing
@@ -378,15 +607,15 @@ ctx.fill();
 A script can steer the same thing at runtime:
 
 ``` js
-var control = $('control');
+var app = $('app');
 
-[control setClearsFramebuffer: NO];    // keep what the last frame drew
-[control clear];                       // wipe once, before the next frame
+[app setClearsFramebuffer: NO];    // keep what the last frame drew
+[app clear];                       // wipe once, before the next frame
 ```
 
-`[control clear]` is how a trail that has filled the canvas starts over, for
-example `if( frame % 300 == 0) [control clear];`. Clearing happens before the
-setup script runs, so a setup script that draws is not erased by it.
+`[app clear]` is how a trail that has filled the canvas starts over, for
+example `if( frame % 300 == 0) [app clear];`. Clearing happens before the setup
+script runs, so a setup script that draws is not erased by it.
 
 The bundled `demo/screensaver.js` is that effect and is meant to be run with
 the flag:
@@ -396,68 +625,6 @@ mulle-sde run -- --no-clear --frames 300 --output screensaver.avi \
                  demo/screensaver.js
 ```
 
-## Video output
-
-The movie gets exactly the frames the control object emitted, at the `--fps`
-rate, so `--frames n` produces a file of `n` frames:
-
-``` sh
-mulle-sde run -- --setup demo/setup.js --frames 90 --output demo.avi demo/frame.js
-ffprobe demo.avi
-```
-
-Without `--output` nothing is written and the run only renders, which is
-useful to check that a script runs without leaving files behind.
-
-The writer is opened with the size of the first emitted frame, and the frame is
-taken with `-[CGContext framebufferBitmap]`, the same screenshot call a window
-backend answers: the context is read back whole, with no window framebuffer, no
-`glReadPixels` and no cropping. The backend is named once, where the context is
-created, and nowhere else. Frames of a different size are scaled to the movie.
-
-The file is finalized when the application stops — `--frames`, `[control
-quit]`, Ctrl-C or `SIGTERM` — and that is when the AVI index is written; an
-interrupted run prints `MulleUIVideoGenerator: signal N, stopping` before the
-summary. Only a process killed without a chance to react, `SIGKILL`, leaves a
-movie unfinalized. If the movie cannot be opened,
-written or finalized, the run stops at that frame and exits non-zero, so a
-batch render cannot mistake a missing or truncated file for success.
-
-The same holds for a run that emits nothing at all: `--output` names a movie,
-and a script that holds every frame writes no movie, so such a run exits `3`
-instead of leaving the caller with an exit code and no file. The summary line
-shows it as `emitted=0 bytes=0` either way.
-
-The layer's `-setOutputFileUTF8String:` finalizes the previous movie first, so
-a run that switches files yields one finalized movie per file.
-
-## Single frame snapshots
-
-A whole movie is a clumsy way to find out what a frame looks like. `--snapshot`
-writes a PNG instead of an AVI, and draws a single frame:
-
-``` sh
-mulle-sde run -- --snapshot frame.png demo/frame.js
-ffplay frame.png
-```
-
-The file holds the frame that was drawn last, so `--frames n` renders a
-buildup first and the PNG shows where it ended. Combined with `--no-clear`
-that is the screensaver trail after ten seconds:
-
-``` sh
-mulle-sde run -- --no-clear --frames 300 --snapshot trail.png demo/screensaver.js
-```
-
-`--snapshot` and `--output` describe different destinations and cannot be
-combined; the run refuses rather than guessing.
-
-For a snapshot, `--frames` counts *drawn* frames and not emitted ones, because
-the image is whatever the canvas holds when the loop stops. A script that
-holds its frames therefore still terminates, and a run whose last frame was
-held exits non-zero with `no emitted frame to write` instead of writing an
-image of a frame it did not want kept.
-
 ## Textures
 
 `loadImage()` takes a path, relative to the working directory, as well as a
@@ -466,7 +633,15 @@ keeps the image under that path, so a frame script that calls it on every frame
 pays for a lookup and not for a decode:
 
 ``` js
-var ctx   = $('cgContext');
+var app    = $('app');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
+
+var frame  = [app frame];
+var time   = [app time];
+var fps    = [app fps];
+var width  = canvas.width;
+var height = canvas.height;
 var image = loadImage( "demo/texture.png");
 
 ctx.drawImage( image, 0, 0);                        // 1:1 at the origin
@@ -529,7 +704,7 @@ afterwards, and it is what `loadFont` returns. A file that can not be read
 returns `undefined`, with one line on stderr:
 
 ``` js
-var face = loadFont( "/usr/share/fonts/truetype/lato/Lato-Medium.ttf", "demo");
+var face = loadFont( "demo/fonts/font.ttf", "demo");
 
 ctx.font = "48px " + face;
 ctx.fillText( "loaded from a file", 24, 80);
@@ -537,11 +712,12 @@ ctx.fillText( "loaded from a file", 24, 80);
 
 The file is read on the first call and stays in the context's font map, so a
 frame script that loads on every frame does not read it again. `demo/font.js`
-tries `demo/fonts/font.ttf` first and then a few common system locations, so it
-runs out of the box and picks up your own font when you drop one in:
+tries `demo/fonts/font.ttf` first and then a few common system locations. The
+system candidates are outside the working directory, so the command passes
+`--no-sandbox`; a font in `demo/fonts/font.ttf` also runs in the default mode:
 
 ``` sh
-mulle-sde run -- --frames 120 --output font.avi demo/font.js
+mulle-sde run -- --no-sandbox --frames 120 --output font.avi demo/font.js
 ```
 
 The demo draws the same line at five sizes and uses `measureText` to fit a box
@@ -555,14 +731,22 @@ the text at word boundaries so that no row is wider than `breakRowWidth`, and
 steps down by the font size times the line height. The face is the one the last
 `ctx.font` selected, so a font loaded by `loadFont` is all it takes. The line
 height is a multiplier, set with `cgTextLineHeight( context, 1.45)`. Like every
-`cg*` global, both take the canvas object from `$('cgContext')` as their first
+`cg*` global, both take the context from `$('ctx')` as their first
 argument — `$('CGContext')` is the bare Objective-C object and is not accepted,
 the call then quietly does nothing:
 
 ``` js
-var ctx = $('cgContext');
+var app    = $('app');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
 
-var face = loadFont( "/usr/share/fonts/truetype/lato/Lato-Medium.ttf", "demo");
+var frame  = [app frame];
+var time   = [app time];
+var fps    = [app fps];
+var width  = canvas.width;
+var height = canvas.height;
+
+var face = loadFont( "demo/fonts/font.ttf", "demo");
 
 ctx.font = "17px " + face;
 cgTextLineHeight( ctx, 1.45);
@@ -574,20 +758,12 @@ after painting the background and the paragraph comes out in it.
 
 `demo/layout.js` wraps the same text into a wide and a narrow column, so the
 break width is the only thing that differs between them, and draws a guide at
-each break width so the wrapping is visible:
+each break width so the wrapping is visible. It uses the same system-font
+fallback, so it also needs `--no-sandbox`:
 
 ``` sh
-mulle-sde run -- --frames 60 --output layout.avi demo/layout.js
+mulle-sde run -- --no-sandbox --frames 60 --output layout.avi demo/layout.js
 ```
-
-## Frame pacing
-
-One frame every `1 / fps` seconds, so `time` is the wall clock time of the run
-and an edit lands in the frame that matches the moment it was saved: `--fps 5`
-gives two seconds of screen time per second of editing. The deadline is
-absolute (`start + frame / fps`), so a slow frame does not push the run behind.
-A batch run, where no one watches, passes `--unpaced`; the movie keeps the
-`--fps` rate either way.
 
 ## Random numbers
 
@@ -620,70 +796,11 @@ a batch run would silently record hundreds of empty frames and exit 0.
 was being drawn is still kept — it is already on the canvas — so the snapshot
 shows how far the script got before it failed.
 
-## Run summary
+## Reference
 
-Every run prints one line on stderr when the loop is done:
-
-``` sh
-frames=300 emitted=300 errors=0 bytes=36864000
-```
-
-| Field     | Meaning                                                       |
-|-----------|---------------------------------------------------------------|
-| `frames`  | frames drawn, so `--frames 0` + `[control quit]` is visible     |
-| `emitted` | frames the control object kept, which is what the movie has    |
-| `errors`  | script runs that returned an error, setup and frame together   |
-| `bytes`   | size of the written file, `0` when nothing was written         |
-
-It goes to stderr because stdout belongs to the script's `print`, and it is
-printed after the file is finalized, so `bytes` is the size of the finished
-file and `frames=… emitted=… errors=…` a one-line assertion for a scripted
-render.
-
-A snapshot run names the image and its pixel size before the summary, so the
-dimensions are visible without opening the file:
-
-``` sh
-MulleUIVideoGenerator: wrote "frame.png" 64x48
-frames=1 emitted=1 errors=0 bytes=155
-```
-
-## Exit codes
-
-| Code | Meaning                                                           |
-|------|-------------------------------------------------------------------|
-| `0`  | the run did what was asked                                        |
-| `1`  | usage error, nothing was rendered                                 |
-| `2`  | a script error stopped the run (`--strict`)                       |
-| `3`  | the movie, image or stream could not be opened, written or finalized, or `--output` produced no frame |
-
-An IO failure exits `3` even when `--strict` tripped as well, because a missing
-or truncated file is the failure a caller has to act on. Script errors without
-`--strict` do not change the exit code, they are counted in the summary line.
-
-An interrupted run is not a failure: once its destination is finalized it exits
-`0`.
-
-## Setup script and hot reload
-
-The setup script (`--setup`) shares the interpreter with the frame script, so
-globals, images and fonts prepared there survive into every frame. It is
-watched by modification time and size and re-run when the file changes.
-
-The frame script is read from disk on every frame. Saving an edited frame
-script is therefore all it takes to steer a running generator.
-
-## Notes
-
-- The context is the whole canvas: no title bar, no resize, so `width` and
-  `height` stay what `--width` and `--height` said. Both are rounded to whole
-  pixels, because a pixel buffer cannot hold a fraction of one.
-- This build links Cairo only, which is why it has no window backend. That is
-  a backend bug, not a property of the generator: Cairo and NanoVG currently
-  cannot share a binary because both override `-[CGContext forgetTextureID:]`
-  (see `MulleCGCairo/BUGREPORT-cairo-nanovg-coexistence.md`). Once texture
-  bookkeeping is dispatched through the backend function table, a windowed
-  build becomes possible and `--headless` has a meaning again.
+`HOWTO-JAVASCRIPT.md` is the reference for writing one: a tutorial that builds a
+first frame step by step, then the calls grouped by drawing, text, images and
+pixels, with the drawing space, the `cg*` globals and the app object.
 
 ## Author
 

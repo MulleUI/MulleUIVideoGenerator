@@ -49,6 +49,27 @@
 
 
 //
+// The Cairo build and the aex-gl build share everything below the context
+// creation. aex-gl is a software GLES2 implementation, so its header is the
+// only extra thing this file needs; when it is not a dependency, the Cairo
+// bitmap context is used instead.
+//
+#if __has_include( <mulle-aex-gl/gl_es2_impl.h>)
+# include <mulle-aex-gl/gl_es2_impl.h>
+# import <MulleCGNanovg/CGContext+nanovg.h>
+
+//
+// nanovg.h defines NVGcolor, which MulleCG's CGColor.h already defines as
+// the compatible struct, so only the frame calls this file needs are
+// declared here.
+//
+extern void   nvgBeginFrame( struct NVGcontext *vg, float width, float height, float pixelRatio);
+extern void   nvgEndFrame( struct NVGcontext *vg);
+# define MULLE_UIVIDEO_GENERATOR_HAVE_AEX_GL  1
+#endif
+
+
+//
 // An executable has no umbrella header that could carry a version and
 // CMakeLists.txt is generated, so this is the one place it lives. Keep it in
 // step with `project( MulleUIVideoGenerator VERSION ...)`.
@@ -73,11 +94,69 @@ enum
 
 
 //
-// Ctrl-C and `kill` stop a run the way `[control quit]` does: the loop ends,
+// Ctrl-C and `kill` stop a run the way `[app quit]` does: the loop ends,
 // the movie is finalized and the summary is printed. A handler may only set a
 // flag, so this is all it does; the rest happens in the loop.
 //
 static volatile sig_atomic_t   stopSignal;
+
+
+#if defined( MULLE_UIVIDEO_GENERATOR_HAVE_AEX_GL)
+
+//
+// aex-gl has no window and no OS surface. It owns one process wide software
+// GLES2 framebuffer, initialized with the canvas size. A CGContext only wants
+// the backend from its "OS context", so this shim starts that framebuffer and
+// then answers as the surface NanoVG's GLES2 backend attaches to. It is the
+// same job AexOSWindow does in MulleUIOS, without the window.
+//
+@interface UIVideoGeneratorAexSurface : NSObject <UIOSGraphicsContext>
+{
+   CGPixelSize   _pixelSize;
+}
+
+- (instancetype) initWithPixelSize:(CGPixelSize) pixelSize;
+- (BOOL) activate;
+
+@end
+
+
+@implementation UIVideoGeneratorAexSurface
+
+- (instancetype) initWithPixelSize:(CGPixelSize) pixelSize
+{
+   _pixelSize = pixelSize;
+   return( self);
+}
+
+
+- (UIGraphicsBackend) backend
+{
+   return( UIGraphicsBackendGLES2);
+}
+
+
+//
+// The CGContext asks its OS context which thread owns the backend. There is
+// no window here, and the render loop is single threaded, so it is always
+// the current thread.
+//
+- (NSThread *) activeThread
+{
+   return( [NSThread currentThread]);
+}
+
+
+- (BOOL) activate
+{
+   return( aex_gl_es2_context_init( 32, 16, 32,
+                                   (int) _pixelSize.width,
+                                   (int) _pixelSize.height) == 0);
+}
+
+@end
+
+#endif
 
 
 static void   rememberStopSignal( int signal)
@@ -160,9 +239,9 @@ static void   usage( char *argv0)
       "usage: %s [options] <frame-script.js>\n"
       "\n"
       "Draws a MulleJS script onto a bitmap canvas, one script run per frame.\n"
-      "It renders on the CPU, without a window. A run writes an AVI movie\n"
-      "(--output), one PNG (--snapshot) or an MJPEG stream (--serve) and\n"
-      "displays nothing.\n"
+      "It renders on the CPU, without a window. A run writes an AVI movie or\n"
+      "animated GIF (--output), one PNG (--snapshot) or an MJPEG stream\n"
+      "(--serve) and displays nothing.\n"
       "\n"
       "options:\n"
       "   --frame <file>    frame script (same as the positional argument)\n"
@@ -172,8 +251,11 @@ static void   usage( char *argv0)
       "   --height <px>     canvas height in whole pixels (default 600)\n"
       "   --fps <hz>        frame rate, and the rate at which frames are\n"
       "                     actually drawn (default 30)\n"
+      "   --output-fps <hz> write only hz frames per second to --output;\n"
+      "                     lower than --fps samples the drawn frames\n"
+      "                     (default: the --fps rate)\n"
       "   --unpaced         draw as fast as the machine allows instead of in\n"
-      "                     real time, the movie keeps the --fps rate\n"
+      "                     real time, the output keeps its own rate\n"
       "   --no-clear        keep the previous frame and draw over it, for\n"
       "                     screensaver style trails\n"
       "   --frames <n>      stop after n emitted frames (0 = no limit)\n"
@@ -186,7 +268,11 @@ static void   usage( char *argv0)
       "                     repeated exactly\n"
       "   --strict          stop with a non-zero exit on the first script\n"
       "                     error\n"
-      "   --output <file>   write the emitted frames to an AVI movie (MJPEG)\n"
+      "   --no-sandbox      turn off the default restricted API; allow\n"
+      "                     class sends, objc_* and loadImage/loadFont\n"
+      "                     paths outside the working directory\n"
+      "   --output <file>   write the emitted frames to an AVI movie (MJPEG),\n"
+      "                     or to an animated GIF when <file> ends in .gif\n"
       "   --snapshot <file> write the last drawn frame to a PNG instead of a\n"
       "                     movie, and draw one frame (--frames n draws n)\n"
       "   --serve           serve the emitted frames as an MJPEG stream on\n"
@@ -201,32 +287,40 @@ static void   usage( char *argv0)
       "seconds, so the scripts can be edited while the run is going. Use\n"
       "--unpaced for a batch run, where nothing is watching.\n"
       "\n"
-      "--frames counts the frames in the movie. With --snapshot it counts the\n"
+      "--fps is both the drawing rate and the default output rate.\n"
+      "--output-fps samples fewer frames for the file: --fps 30 with\n"
+      "--output-fps 2 draws every frame at 30 Hz but writes one frame every\n"
+      "half second, and the file plays at 2 fps. It can not be higher than\n"
+      "--fps and needs --output.\n"
+      "\n"
+      "--frames counts the frames in the output file. With --snapshot it counts the\n"
       "frames that are drawn instead, because the image is whatever the canvas\n"
       "holds when the loop stops.\n"
       "\n"
-      "The frame script sees the globals frame, time, fps, width and height.\n"
-      "var ctx = $('cgContext') gives the canvas, var control = $('control')\n"
-      "the object that decides which frames are emitted.\n"
+      "A frame script fetches the app, the drawing context and its canvas:\n"
+      "   var app = $('app');\n"
+      "   var ctx = $('ctx');\n"
+      "   var canvas = ctx.canvas;\n"
+      "[app frame], [app time] and [app fps] carry the run counters.\n"
       "\n"
       "A run ends with one line on stderr, written to be grepped:\n"
       "\n"
       "   frames=300 emitted=300 errors=0 bytes=36864000\n"
       "\n"
-      "That is frames drawn, frames in the movie, script errors and the size\n"
+      "That is frames drawn, frames in the file, script errors and the size\n"
       "of the written file (0 when nothing was written).\n"
       "\n"
       "An option that takes a value accepts \"--width 800\" and \"--width=800\".\n"
       "\n"
-      "Ctrl-C and SIGTERM stop a run like [control quit]: the movie is\n"
+      "Ctrl-C and SIGTERM stop a run like [app quit]: the output is\n"
       "finalized and the summary is written.\n"
       "\n"
       "exit codes:\n"
       "   0  the run did what was asked\n"
       "   1  a usage error, nothing was rendered\n"
       "   2  a script error stopped the run (--strict)\n"
-      "   3  the movie, image or stream could not be opened, written or\n"
-      "      finalized, or --output produced no frame at all\n"
+      "   3  the movie, GIF, image or stream could not be opened,\n"
+      "      written or finalized, or --output produced no frame at all\n"
       "\n"
       "An IO failure exits 3 even when --strict also tripped: the file is the\n"
       "failure a caller can act on.\n",
@@ -324,6 +418,7 @@ struct arguments
    char           *outputFile;
    char           *snapshotFile;
    double         frameRateHz;
+   double         outputFrameRateHz;
    double         height;
    double         width;
    unsigned long  frameLimit;
@@ -336,6 +431,7 @@ struct arguments
    BOOL           strict;
    BOOL           clearsFramebuffer;
    BOOL           serve;
+   BOOL           sandbox;
 };
 
 
@@ -412,6 +508,17 @@ static BOOL   handleFrameRate( struct arguments *arguments, char *argument)
 }
 
 
+static BOOL   handleOutputFrameRate( struct arguments *arguments, char *argument)
+{
+   if( ! parseFrameRate( argument, &arguments->outputFrameRateHz))
+   {
+      fprintf( stderr, "MulleUIVideoGenerator: invalid output fps \"%s\"\n", argument);
+      return( NO);
+   }
+   return( YES);
+}
+
+
 static BOOL   handleFrameLimit( struct arguments *arguments, char *argument)
 {
    if( ! parseUnsignedLong( argument, &arguments->frameLimit))
@@ -478,6 +585,13 @@ static BOOL   handleStrict( struct arguments *arguments, char *argument)
 }
 
 
+static BOOL   handleNoSandbox( struct arguments *arguments, char *argument)
+{
+   arguments->sandbox = NO;
+   return( YES);
+}
+
+
 static BOOL   handleServe( struct arguments *arguments, char *argument)
 {
    arguments->serve = YES;
@@ -516,6 +630,7 @@ static struct option   optionTable[] =
    { "--width",         YES, handleWidth },
    { "--height",        YES, handleHeight },
    { "--fps",           YES, handleFrameRate },
+   { "--output-fps",    YES, handleOutputFrameRate },
    { "--unpaced",       NO,  handleUnpaced },
    { "--no-clear",      NO,  handleNoClear },
    { "--frames",        YES, handleFrameLimit },
@@ -523,6 +638,7 @@ static struct option   optionTable[] =
    { "--start-frame",   YES, handleStartFrame },
    { "--seed",          YES, handleSeed },
    { "--strict",        NO,  handleStrict },
+   { "--no-sandbox",    NO,  handleNoSandbox },
    { "--output",        YES, handleOutputFile },
    { "--snapshot",      YES, handleSnapshotFile },
    { "--serve",         NO,  handleServe },
@@ -549,8 +665,12 @@ static struct option   *findOption( char *name)
 
 int   main( int argc, char *argv[])
 {
-   CGCairoBitmapContext     *cairoContext;
-   CGContext                *context;
+#if defined( MULLE_UIVIDEO_GENERATOR_HAVE_AEX_GL)
+   UIVideoGeneratorAexSurface   *surface;
+#else
+   CGCairoBitmapContext         *cairoContext;
+#endif
+   CGContext                    *context;
    char                     *argument;
    char                     *equals;
    char                     *option;
@@ -570,6 +690,7 @@ int   main( int argc, char *argv[])
    arguments.outputFile        = NULL;
    arguments.snapshotFile      = NULL;
    arguments.frameRateHz       = 30.0;
+   arguments.outputFrameRateHz = 0.0;
    arguments.height            = 600.0;
    arguments.width             = 800.0;
    arguments.frameLimit        = 0;
@@ -582,6 +703,7 @@ int   main( int argc, char *argv[])
    arguments.strict            = NO;
    arguments.clearsFramebuffer = YES;
    arguments.serve             = NO;
+   arguments.sandbox           = YES;
    strictFailure               = NO;
 
    for( i = 1; i < argc; i++)
@@ -701,6 +823,23 @@ int   main( int argc, char *argv[])
       arguments.frameLimit = 1;
 
    //
+   // Sampling only selects frames that are already being drawn, so a rate
+   // above --fps would ask for frames that do not exist. It also only makes
+   // sense for a file destination.
+   //
+   if( arguments.outputFrameRateHz && ! arguments.outputFile)
+   {
+      fprintf( stderr, "MulleUIVideoGenerator: --output-fps needs --output\n");
+      return( MulleUIVideoGeneratorExitUsage);
+   }
+
+   if( arguments.outputFrameRateHz > arguments.frameRateHz)
+   {
+      fprintf( stderr, "MulleUIVideoGenerator: --output-fps can not exceed --fps\n");
+      return( MulleUIVideoGeneratorExitUsage);
+   }
+
+   //
    // Seeded before the first script runs, so that a demo that draws with
    // Math.random renders the same movie twice. Without --seed the first
    // Math.random call seeds itself from the clock, which is the old behaviour
@@ -709,28 +848,54 @@ int   main( int argc, char *argv[])
    if( arguments.randomSeedGiven)
       [MulleJS setRandomSeed:(unsigned long long) arguments.randomSeed];
 
+#if defined( MULLE_UIVIDEO_GENERATOR_HAVE_AEX_GL)
+   //
+   // aex-gl is software GLES2, so there is still no window and no display:
+   // the surface starts the one framebuffer and NanoVG draws into it. A frame
+   // needs far less than its slice of a second, so the pacing below mostly
+   // sleeps.
+   //
+   surface = [[UIVideoGeneratorAexSurface alloc] initWithPixelSize:CGPixelSizeMake( arguments.width,
+                                                                                  arguments.height)];
+   if( ![surface activate])
+   {
+      fprintf( stderr, "MulleUIVideoGenerator: could not create a GLES2 surface\n");
+      return( MulleUIVideoGeneratorExitIO);
+   }
+
+   context = [[CGContext alloc] initWithOSGraphicsContext:surface
+                                           nameUTF8String:"MulleUIVideoGenerator"
+                                                  shareID:1
+                                                  options:UIGraphicsEdgeAntiAliasing |
+                                                          UIGraphicsUseStencilStrokes];
+   //
+   // The context borrows the OS context unretained (CGContextBase stores
+   // _OSWindow without retaining it), so the surface has to outlive it.
+   //
+#else
    //
    // No window, no UIApplication, no GL: the Cairo context rasterizes on the
-   // CPU. This is the only render path, which is why this build does not link
-   // NanoVG. A frame needs far less than its slice of a second, so the pacing
+   // CPU. A frame needs far less than its slice of a second, so the pacing
    // below mostly sleeps.
    //
    cairoContext = [CGCairoBitmapContext contextWithPixelSize:CGPixelSizeMake( arguments.width,
                                                                           arguments.height)
                                               nameUTF8String:"MulleUIVideoGenerator"];
-   if( ! cairoContext)
+   context      = cairoContext;
+#endif
+
+   if( ! context)
    {
       fprintf( stderr, "MulleUIVideoGenerator: could not create a render context\n");
       return( MulleUIVideoGeneratorExitIO);
    }
 
    //
-   // The backend is named once, in the factory call above. Everything from
+   // The backend is named once, where the context is created. Everything from
    // here on talks to the generic CGContext API - clearing, screenshots and
-   // the movie writer included - so replacing the context with a window or
-   // NanoVG one would not touch the render loop.
+   // the movie writer included - so the render loop does not know which one
+   // it got.
    //
-   context = cairoContext;
 
    canvas = CGRectMake( 0.0, 0.0, arguments.width, arguments.height);
    layer  = [UIVideoGeneratorLayer layerWithFrame:canvas];
@@ -739,7 +904,15 @@ int   main( int argc, char *argv[])
    [layer setOutputFileUTF8String:arguments.outputFile];
    [layer setSnapshotFileUTF8String:arguments.snapshotFile];
    [layer setFrameRateHz:arguments.frameRateHz];
+   [layer setOutputFrameRateHz:arguments.outputFrameRateHz];
    [layer setStartFrame:(NSUInteger) arguments.startFrame];
+   [layer setSandbox:arguments.sandbox];
+
+   if( [layer sandboxFailed])
+   {
+      fprintf( stderr, "MulleUIVideoGenerator: could not enable sandbox\n");
+      return( MulleUIVideoGeneratorExitUsage);
+   }
 
    if( arguments.serve && ! [layer startStreamOnPort:arguments.servePort])
       return( MulleUIVideoGeneratorExitIO);
@@ -754,6 +927,11 @@ int   main( int argc, char *argv[])
                arguments.servePort);
 
    [[layer control] setClearsFramebuffer:arguments.clearsFramebuffer];
+
+   //      // the frame budget is a script concern too: an animation of known length
+      // reads it from $('app') instead of repeating --frames in the source
+   //
+   [[layer control] setFrameLimit:arguments.frameLimit];
 
    //
    // installed before the first frame, so a run that is interrupted during a
@@ -804,7 +982,23 @@ int   main( int argc, char *argv[])
 
       @autoreleasepool
       {
+#if defined( MULLE_UIVIDEO_GENERATOR_HAVE_AEX_GL)
+         {
+            struct NVGcontext   *vg;
+
+            //
+            // NanoVG records between a frame begin and end. The Cairo backend
+            // rasterizes immediately, but GLES2 drops every draw without
+            // this, which leaves the framebuffer black.
+            //
+            vg = CGContextGetNVGContext( (CGContextRef) context);
+            nvgBeginFrame( vg, arguments.width, arguments.height, 1.0);
+            [layer renderFrameInContext:context];
+            nvgEndFrame( vg);
+         }
+#else
          [layer renderFrameInContext:context];
+#endif
       }
 
       if( arguments.strict && [layer scriptErrors])
@@ -854,7 +1048,7 @@ int   main( int argc, char *argv[])
    if( arguments.outputFile && ! [layer emittedFrames])
    {
       fprintf( stderr,
-               "MulleUIVideoGenerator: no emitted frame, no movie written to \"%s\"\n",
+               "MulleUIVideoGenerator: no emitted frame, no output written to \"%s\"\n",
                arguments.outputFile);
       outputOK = NO;
    }

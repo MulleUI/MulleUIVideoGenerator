@@ -16,7 +16,7 @@ var palette = [
 var radius = 60;
 
 // Uncomment to take over frame emission completely. The frame script then has
-// to send [control emit] on every frame it wants to keep.
+// to send [app emit] on every frame it wants to keep.
 //
-// var control = $('control');
-// [control setAutomaticEmission: false];
+// var app = $('app');
+// [app setAutomaticEmission: false];

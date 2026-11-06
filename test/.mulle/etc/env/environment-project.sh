@@ -41,3 +41,10 @@ export PROJECT_EXTENSIONS="args"
 export MULLE_SDE_CRAFT_TARGET="craftorder"
 
 
+
+
+#
+# The project under test builds with its own sourcetree config, without the
+# test environment inheriting it.
+#
+export MULLE_SOURCETREE_CONFIG_NAME_MULLE_UI_VIDEO_GENERATOR="aex-gl"

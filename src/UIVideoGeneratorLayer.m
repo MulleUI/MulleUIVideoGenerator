@@ -42,6 +42,8 @@
 #import "import-private.h"
 
 #include <stdio.h>
+#include <string.h>
+#include <strings.h>
 #include <sys/stat.h>
 
 
@@ -62,6 +64,22 @@ static long long   timestampOfFileUTF8String( char *s)
 }
 
 
+//
+// The extension selects the writer. The AVI writer is the default, so a name
+// without .gif keeps working exactly as before.
+//
+static BOOL   pathHasGIFExtension( char *s)
+{
+   char   *dot;
+
+   if( ! s)
+      return( NO);
+
+   dot = strrchr( s, '.');
+   return( dot && ! strcasecmp( dot, ".gif"));
+}
+
+
 @implementation UIVideoGeneratorLayer
 
 //
@@ -73,8 +91,10 @@ static long long   timestampOfFileUTF8String( char *s)
    self = [super initWithFrame:frame];
    if( self)
    {
-      _control     = [[UIVideoGeneratorControl instance] retain];
-      _frameRateHz = 30.0;
+      _control            = [[UIVideoGeneratorControl instance] retain];
+      _frameRateHz        = 30.0;
+      _outputFrameRateHz  = 0.0;
+      _sandbox            = YES;
    }
    return( self);
 }
@@ -88,6 +108,7 @@ static long long   timestampOfFileUTF8String( char *s)
    // writer in place: the layer owns it for its whole life
    //
    [_writer release];
+   [_gifWriter release];
 
    MulleObjCObjectSetDuplicatedUTF8String( self, &_frameScriptUTF8String, NULL);
    MulleObjCObjectSetDuplicatedUTF8String( self, &_setupScriptUTF8String, NULL);
@@ -103,7 +124,16 @@ static long long   timestampOfFileUTF8String( char *s)
 - (MulleJS *) javascript
 {
    if( ! _js)
+   {
       _js = [[MulleJS instance] retain];
+      if( ! _js)
+         _sandboxFailed = YES;
+      else
+      {
+         if( _sandbox && ! [_js enableSandboxWithRootUTF8String:NULL])
+            _sandboxFailed = YES;
+      }
+   }
    return( _js);
 }
 
@@ -127,6 +157,29 @@ static long long   timestampOfFileUTF8String( char *s)
    MulleObjCObjectSetDuplicatedUTF8String( self, &_setupScriptUTF8String, s);
    _setupScriptHasRun             = NO;
    _setupScriptModificationTime   = -1;
+}
+
+
+- (void) setSandbox:(BOOL) flag
+{
+   _sandbox = flag;
+   if( ! flag)
+      return;
+
+   if( ! _js)
+   {
+      [self javascript];
+      return;
+   }
+
+   if( ! [_js enableSandboxWithRootUTF8String:NULL])
+      _sandboxFailed = YES;
+}
+
+
+- (BOOL) sandboxFailed
+{
+   return( _sandboxFailed);
 }
 
 
@@ -221,6 +274,12 @@ static long long   timestampOfFileUTF8String( char *s)
 // failure is reported and remembered, so a broken destination produces one
 // diagnostic and not one per emitted frame.
 //
+- (CGFloat) effectiveOutputFrameRateHz
+{
+   return( _outputFrameRateHz > 0.0 ? _outputFrameRateHz : _frameRateHz);
+}
+
+
 - (UIAVIMovieWriter *) writerForBitmapSize:(struct CGPixelSize) size
 {
    if( _writerClosed)
@@ -232,7 +291,7 @@ static long long   timestampOfFileUTF8String( char *s)
 
    _writer = [[UIAVIMovieWriter movieWithFileUTF8String:_outputFileUTF8String
                                               bitmapSize:size
-                                             frameRateHz:_frameRateHz
+                                             frameRateHz:[self effectiveOutputFrameRateHz]
                                                    codec:UIAVIMovieMJPGCodec] retain];
    if( ! _writer)
    {
@@ -242,6 +301,30 @@ static long long   timestampOfFileUTF8String( char *s)
       _writerFailed = YES;
    }
    return( _writer);
+}
+
+
+- (UIAnimatedGIF *) gifWriterForBitmapSize:(struct CGPixelSize) size
+{
+   if( _writerClosed)
+      return( NULL);
+   if( _gifWriter)
+      return( _gifWriter);
+   if( _writerFailed)
+      return( NULL);
+
+   _gifWriter = [[UIAnimatedGIF animatedGIFWithUTF8String:_outputFileUTF8String
+                                               bitmapSize:size
+                                            animationRate:1.0 / (double) [self effectiveOutputFrameRateHz]
+                                                     loop:YES] retain];
+   if( ! _gifWriter)
+   {
+      fprintf( stderr,
+               "MulleUIVideoGenerator: could not open \"%s\" for writing\n",
+               _outputFileUTF8String);
+      _writerFailed = YES;
+   }
+   return( _gifWriter);
 }
 
 
@@ -265,15 +348,19 @@ static long long   timestampOfFileUTF8String( char *s)
    //
    [_stream finish];
 
-   if( ! _writer)
+   if( _writerClosed)
+      return( ! _outputError);
+
+   if( ! _writer && ! _gifWriter)
       return( ! _outputError);
 
    //
-   // -close is idempotent, so finalizing here and again in -dealloc costs
-   // nothing, and the writer stays owned by the layer until then
+   // The writer stays owned by the layer until it is deallocated, which sends
+   // -closeOutput again. The flag keeps that second call from closing a GIF
+   // writer a second time, which would report a finalize failure.
    //
    _writerClosed = YES;
-   rval          = [_writer close];
+   rval          = _writer ? [_writer close] : [_gifWriter close];
 
    if( ! rval)
    {
@@ -350,6 +437,7 @@ static long long   timestampOfFileUTF8String( char *s)
    struct CGBitmap       bitmap;
    struct CGPixelSize    size;
    UIAVIMovieWriter      *writer;
+   UIAnimatedGIF         *gif;
 
    if( _snapshotFileUTF8String)
       return( YES);
@@ -379,6 +467,26 @@ static long long   timestampOfFileUTF8String( char *s)
       return( NO);
    }
 
+   if( pathHasGIFExtension( _outputFileUTF8String))
+   {
+      gif = [self gifWriterForBitmapSize:size];
+      if( ! gif)
+      {
+         CGBitmapDone( bitmap);
+         return( NO);
+      }
+
+      if( ! [gif addBitmap:bitmap
+               freeWhenDone:YES])
+      {
+         fprintf( stderr,
+                  "MulleUIVideoGenerator: could not write frame to \"%s\"\n",
+                  _outputFileUTF8String);
+         return( NO);
+      }
+      return( YES);
+   }
+
    writer = [self writerForBitmapSize:size];
    if( ! writer)
    {
@@ -404,6 +512,36 @@ static long long   timestampOfFileUTF8String( char *s)
 }
 
 
+- (void) setOutputFrameRateHz:(CGFloat) frameRateHz
+{
+   _outputFrameRateHz = frameRateHz > 0.0 ? frameRateHz : 0.0;
+}
+
+
+//
+// Only a file output is sampled. A snapshot is one image and a stream already
+// runs at the drawing rate. The schedule is absolute from the first drawn
+// frame, so a slow frame does not make the output drift.
+//
+- (BOOL) shouldWriteFrame
+{
+   double   renderTime;
+   double   dueTime;
+   CGFloat  outputRate;
+
+   if( ! _outputFileUTF8String || _snapshotFileUTF8String || _stream)
+      return( YES);
+
+   outputRate = [self effectiveOutputFrameRateHz];
+   if( outputRate >= _frameRateHz)
+      return( YES);
+
+   renderTime = (double) (_renderFrame - _startFrame) / (double) _frameRateHz;
+   dueTime    = (double) _emittedFrames / (double) outputRate;
+   return( renderTime + 1e-9 >= dueTime);
+}
+
+
 //
 // Only meaningful before the first frame: a script that starts at frame 3000
 // gets 3000 as `frame` and 100 seconds as `time` and does not have to render
@@ -412,6 +550,7 @@ static long long   timestampOfFileUTF8String( char *s)
 - (void) setStartFrame:(NSUInteger) frame
 {
    _renderFrame = frame;
+   _startFrame  = frame;
    _drawnFrames = 0;
 }
 
@@ -498,8 +637,10 @@ static long long   timestampOfFileUTF8String( char *s)
 {
    CGRect       canvas;
    MulleJS      *js;
-   char         prelude[ 256];
    double       frameRateHz;
+
+   if( _sandboxFailed)
+      return( NO);
 
    canvas      = [self canvas];
    frameRateHz = _frameRateHz;
@@ -510,8 +651,8 @@ static long long   timestampOfFileUTF8String( char *s)
 
       //
       // Everything the canvas functions and the frame script need is looked up
-      // by name. `cgContext` is special cased by MulleGraphicsJS: it becomes
-      // the userdata that carries the HTML5 canvas methods.
+      // by name. `ctx` is special cased by MulleGraphicsJS: it becomes the
+      // userdata that carries the HTML5 canvas methods and their canvas.
       //
       //
       // the default font is resolved before the script runs, so a text
@@ -519,10 +660,8 @@ static long long   timestampOfFileUTF8String( char *s)
       // call has loaded yet
       //
       [context fontWithNameUTF8String:"sans"];
-      [js setObject:self
-             forKey:@"CALayer"];
       [js setObject:[NSValue valueWithPointer:context]
-             forKey:@"cgContext"];
+             forKey:@"ctx"];
       [js setObject:context
              forKey:@"CGContext"];
       [js setObject:@(canvas.size.width)
@@ -530,27 +669,17 @@ static long long   timestampOfFileUTF8String( char *s)
       [js setObject:@(canvas.size.height)
              forKey:@"height"];
       [js setObject:[self control]
-             forKey:@"control"];
+             forKey:@"app"];
 
       //
-      // `var` rather than a plain assignment: the engine may run the script in
-      // strict mode, where assigning to an undeclared name throws.
+      // The run counters are updated on the app object instead of being
+      // injected as globals, so a script reads them with [app frame] and
+      // friends. width/height stay in the object table because the canvas
+      // object reads them when it is built.
       //
-      // width and height are the variables the frame script reads; the
-      // setObject: pair above is a different thing, an object key that
-      // MulleGraphicsJS looks up to size the canvas. Both are needed.
-      //
-      snprintf( prelude, sizeof( prelude),
-                "var frame = %lu, time = %g, fps = %g, width = %g, height = %g;",
-                (unsigned long) _renderFrame,
-                frameRateHz > 0.0 ? (double) _renderFrame / frameRateHz : 0.0,
-                frameRateHz,
-                (double) canvas.size.width,
-                (double) canvas.size.height);
-
-      [js runScriptUTF8String:prelude];
-
-      [[self control] beginFrame];
+      [[self control] beginFrameWithFrame:_renderFrame
+                                    time:frameRateHz > 0.0 ? (double) _renderFrame / frameRateHz : 0.0
+                                     fps:frameRateHz];
 
       //
       // before the setup script, so a setup that draws lands on a clean
@@ -588,7 +717,7 @@ static long long   timestampOfFileUTF8String( char *s)
       // the scripts know what they emitted, and they have already run.
       //
       _lastFrameEmitted = [[self control] shouldEmitFrame];
-      if( _lastFrameEmitted)
+      if( _lastFrameEmitted && [self shouldWriteFrame])
       {
          //
          // a frame that should be in the movie but is not makes the movie

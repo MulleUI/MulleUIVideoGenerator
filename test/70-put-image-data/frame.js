@@ -16,7 +16,10 @@
 // Everything printed here is compared against frame.stdout.
 //
 
-var ctx = $('cgContext');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
+var width  = canvas.width;
+var height = canvas.height;
 
 ctx.fillStyle = "#101014";
 ctx.fillRect( 0, 0, width, height);

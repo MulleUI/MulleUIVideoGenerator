@@ -35,8 +35,9 @@
 #import "import.h"
 
 //
-// The object a frame script gets as $('control'). It answers the questions
-// "is this rendered frame part of the output?" and "should the app stop?".
+// The object a frame script gets as $('app'). It answers the questions
+// "is this rendered frame part of the output?" and "should the app stop?",
+// and it carries the run counters the script reads every frame.
 //
 // Emission is automatic by default: every rendered frame counts as one output
 // frame. A script that wants to decide for itself sends -setAutomaticEmission:
@@ -50,16 +51,27 @@
 //
 @interface UIVideoGeneratorControl : NSObject
 {
-   BOOL         _automaticEmission;
-   BOOL         _emitRequested;
-   BOOL         _holdRequested;
-   BOOL         _quitRequested;
-   BOOL         _clearsFramebuffer;
-   BOOL         _clearRequested;
+   BOOL           _automaticEmission;
+   BOOL           _emitRequested;
+   BOOL           _holdRequested;
+   BOOL           _quitRequested;
+   BOOL           _clearsFramebuffer;
+   BOOL           _clearRequested;
+   unsigned long  _frameLimit;
+   NSUInteger     _frame;
+   double         _time;
+   double         _fps;
 }
 
 // called by the layer before the setup and frame scripts run
-- (void) beginFrame;
+- (void) beginFrameWithFrame:(NSUInteger) frame
+                        time:(double) time
+                         fps:(double) fps;
+
+// the same numbers as the globals used to be, read once at the top of a script
+- (NSUInteger) frame;
+- (double) time;
+- (double) fps;
 
 // called by the layer after the scripts ran
 - (BOOL) shouldEmitFrame;
@@ -82,6 +94,15 @@
 // default YES
 - (BOOL) automaticEmission;
 - (void) setAutomaticEmission:(BOOL) flag;
+
+//
+// The frame budget of the run: what --frames was given, 0 when there is no
+// limit. A script reads it instead of repeating the number from the command
+// line, which is how an animation of known length stays in step with the run.
+// --snapshot makes it 1, because that run draws a single frame.
+//
+- (unsigned long) frameLimit;
+- (void) setFrameLimit:(unsigned long) limit;
 
 // requests termination, the render loop asks -quitRequested and stops
 - (void) quit;

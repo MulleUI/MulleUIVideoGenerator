@@ -25,7 +25,14 @@
 // of which the C demo only does while the mouse moves.
 //
 
-var ctx = $('cgContext');
+var app    = $('app');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
+
+var frame  = [app frame];
+var time   = [app time];
+var width  = canvas.width;
+var height = canvas.height;
 
 var stageW = 1000;
 var stageH = 600;

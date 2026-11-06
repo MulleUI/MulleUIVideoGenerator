@@ -13,10 +13,17 @@
 //
 // Run it with:
 //
-//    mulle-sde run -- --frames 120 --output font.avi demo/font.js
+//    mulle-sde run -- --no-sandbox --frames 120 --output font.avi demo/font.js
 //
 
-var ctx = $('cgContext');
+var app    = $('app');
+var ctx    = $('ctx');
+var canvas = ctx.canvas;
+
+var frame  = [app frame];
+var time   = [app time];
+var width  = canvas.width;
+var height = canvas.height;
 
 var candidates = [
    "demo/fonts/font.ttf",
