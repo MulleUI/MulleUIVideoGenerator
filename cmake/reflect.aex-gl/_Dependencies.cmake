@@ -27,68 +27,68 @@ else()
 endif()
 
 #
-# Generated from sourcetree: 8E68A093-7471-4E12-AE25-67C087C09851;MulleGraphicsJS;no-singlephase;
-# Disable with : `mulle-sourcetree mark MulleGraphicsJS no-link`
-# Disable for this platform: `mulle-sourcetree mark MulleGraphicsJS no-cmake-platform-${MULLE_UNAME}`
-# Disable for a sdk: `mulle-sourcetree mark MulleGraphicsJS no-cmake-sdk-<name>`
+# Generated from sourcetree: 2937622E-9BAF-4C5D-82B9-A80D28909BD4;mulle-aex-gl;no-all-load,no-cmake-loader,no-cmake-searchpath,no-import;
+# Disable with : `mulle-sourcetree mark mulle-aex-gl no-link`
+# Disable for this platform: `mulle-sourcetree mark mulle-aex-gl no-cmake-platform-${MULLE_UNAME}`
+# Disable for a sdk: `mulle-sourcetree mark mulle-aex-gl no-cmake-sdk-<name>`
 #
-if( COLLECT_ALL_LOAD_DEPENDENCY_LIBRARIES_AS_NAMES)
-   list( APPEND ALL_LOAD_DEPENDENCY_LIBRARIES "MulleGraphicsJS")
+if( COLLECT_DEPENDENCY_LIBRARIES_AS_NAMES)
+   list( APPEND DEPENDENCY_LIBRARIES "mulle-aex-gl")
 else()
-   if( NOT MULLE_GRAPHICS_JS_LIBRARY)
-      foreach( _TMP_MULLE_GRAPHICS_JS_LIBRARY_TARGET MulleGraphicsJS)
-         if( TARGET ${_TMP_MULLE_GRAPHICS_JS_LIBRARY_TARGET})
-            set( MULLE_GRAPHICS_JS_LIBRARY ${_TMP_MULLE_GRAPHICS_JS_LIBRARY_TARGET})
+   if( NOT MULLE__AEX__GL_LIBRARY)
+      foreach( _TMP_MULLE__AEX__GL_LIBRARY_TARGET mulle-aex-gl)
+         if( TARGET ${_TMP_MULLE__AEX__GL_LIBRARY_TARGET})
+            set( MULLE__AEX__GL_LIBRARY ${_TMP_MULLE__AEX__GL_LIBRARY_TARGET})
             break()
          endif()
       endforeach()
-      if( NOT MULLE_GRAPHICS_JS_LIBRARY)
-         find_library( MULLE_GRAPHICS_JS_LIBRARY NAMES
-            ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleGraphicsJS${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
-            ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleGraphicsJS${MULLE_PREFERRED_LIBRARY_SUFFIX}
-            ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleGraphicsJS${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
-            ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleGraphicsJS${MULLE_FALLBACK_LIBRARY_SUFFIX}
-            MulleGraphicsJS
+      if( NOT MULLE__AEX__GL_LIBRARY)
+         find_library( MULLE__AEX__GL_LIBRARY NAMES
+            ${MULLE_PREFERRED_LIBRARY_PREFIX}mulle-aex-gl${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
+            ${MULLE_PREFERRED_LIBRARY_PREFIX}mulle-aex-gl${MULLE_PREFERRED_LIBRARY_SUFFIX}
+            ${MULLE_FALLBACK_LIBRARY_PREFIX}mulle-aex-gl${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
+            ${MULLE_FALLBACK_LIBRARY_PREFIX}mulle-aex-gl${MULLE_FALLBACK_LIBRARY_SUFFIX}
+            mulle-aex-gl
             NO_CMAKE_SYSTEM_PATH NO_SYSTEM_ENVIRONMENT_PATH NO_CMAKE_FIND_ROOT_PATH
          )
-         if( NOT MULLE_GRAPHICS_JS_LIBRARY AND NOT DEPENDENCY_IGNORE_SYSTEM_LIBRARIES)
-            find_library( MULLE_GRAPHICS_JS_LIBRARY NAMES
-               ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleGraphicsJS${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
-               ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleGraphicsJS${MULLE_PREFERRED_LIBRARY_SUFFIX}
-               ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleGraphicsJS${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
-               ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleGraphicsJS${MULLE_FALLBACK_LIBRARY_SUFFIX}
-               MulleGraphicsJS
+         if( NOT MULLE__AEX__GL_LIBRARY AND NOT DEPENDENCY_IGNORE_SYSTEM_LIBRARIES)
+            find_library( MULLE__AEX__GL_LIBRARY NAMES
+               ${MULLE_PREFERRED_LIBRARY_PREFIX}mulle-aex-gl${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
+               ${MULLE_PREFERRED_LIBRARY_PREFIX}mulle-aex-gl${MULLE_PREFERRED_LIBRARY_SUFFIX}
+               ${MULLE_FALLBACK_LIBRARY_PREFIX}mulle-aex-gl${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
+               ${MULLE_FALLBACK_LIBRARY_PREFIX}mulle-aex-gl${MULLE_FALLBACK_LIBRARY_SUFFIX}
+               mulle-aex-gl
             )
          endif()
       endif()
-      message( STATUS "MULLE_GRAPHICS_JS_LIBRARY is ${MULLE_GRAPHICS_JS_LIBRARY}")
+      message( STATUS "MULLE__AEX__GL_LIBRARY is ${MULLE__AEX__GL_LIBRARY}")
    endif()
-   if( MULLE_GRAPHICS_JS_LIBRARY)
+   if( MULLE__AEX__GL_LIBRARY)
          #
-         # Add MULLE_GRAPHICS_JS_LIBRARY to ALL_LOAD_DEPENDENCY_LIBRARIES list.
-         # Disable with: `mulle-sourcetree mark MulleGraphicsJS no-cmake-add`
+         # Add MULLE__AEX__GL_LIBRARY to DEPENDENCY_LIBRARIES list.
+         # Disable with: `mulle-sourcetree mark mulle-aex-gl no-cmake-add`
          #
-         if( NOT ${MULLE_GRAPHICS_JS_LIBRARY} IN_LIST ALL_LOAD_DEPENDENCY_LIBRARIES)
-            list( APPEND ALL_LOAD_DEPENDENCY_LIBRARIES ${MULLE_GRAPHICS_JS_LIBRARY})
+         if( NOT ${MULLE__AEX__GL_LIBRARY} IN_LIST DEPENDENCY_LIBRARIES)
+            list( APPEND DEPENDENCY_LIBRARIES ${MULLE__AEX__GL_LIBRARY})
          endif()
          #
          # Inherit information from dependency.
          # Encompasses: no-cmake-searchpath,no-cmake-dependency,no-cmake-loader
-         # Disable with: `mulle-sourcetree mark MulleGraphicsJS no-cmake-inherit`
+         # Disable with: `mulle-sourcetree mark mulle-aex-gl no-cmake-inherit`
          #
          # temporarily expand CMAKE_MODULE_PATH
-         get_filename_component( _TMP_MULLE_GRAPHICS_JS_ROOT "${MULLE_GRAPHICS_JS_LIBRARY}" DIRECTORY)
-         get_filename_component( _TMP_MULLE_GRAPHICS_JS_ROOT "${_TMP_MULLE_GRAPHICS_JS_ROOT}" DIRECTORY)
+         get_filename_component( _TMP_MULLE__AEX__GL_ROOT "${MULLE__AEX__GL_LIBRARY}" DIRECTORY)
+         get_filename_component( _TMP_MULLE__AEX__GL_ROOT "${_TMP_MULLE__AEX__GL_ROOT}" DIRECTORY)
          #
          #
          # Search for "Definitions.cmake" and "DependenciesAndLibraries.cmake" to include.
-         # Disable with: `mulle-sourcetree mark MulleGraphicsJS no-cmake-dependency`
+         # Disable with: `mulle-sourcetree mark mulle-aex-gl no-cmake-dependency`
          #
-         foreach( _TMP_MULLE_GRAPHICS_JS_NAME "MulleGraphicsJS")
-            set( _TMP_MULLE_GRAPHICS_JS_DIR "${_TMP_MULLE_GRAPHICS_JS_ROOT}/include/${_TMP_MULLE_GRAPHICS_JS_NAME}/cmake")
+         foreach( _TMP_MULLE__AEX__GL_NAME "mulle-aex-gl")
+            set( _TMP_MULLE__AEX__GL_DIR "${_TMP_MULLE__AEX__GL_ROOT}/include/${_TMP_MULLE__AEX__GL_NAME}/cmake")
             # use explicit path to avoid "surprises"
-            if( IS_DIRECTORY "${_TMP_MULLE_GRAPHICS_JS_DIR}")
-               list( INSERT CMAKE_MODULE_PATH 0 "${_TMP_MULLE_GRAPHICS_JS_DIR}")
+            if( IS_DIRECTORY "${_TMP_MULLE__AEX__GL_DIR}")
+               list( INSERT CMAKE_MODULE_PATH 0 "${_TMP_MULLE__AEX__GL_DIR}")
                # we only want top level INHERIT_OBJC_DEPS, so disable them
                if( NOT NO_INHERIT_OBJC_DEPS)
                   set( NO_INHERIT_OBJC_DEPS OFF)
@@ -96,210 +96,30 @@ else()
                list( APPEND _TMP_INHERIT_OBJC_DEPS ${NO_INHERIT_OBJC_DEPS})
                set( NO_INHERIT_OBJC_DEPS ON)
                #
-               include( "${_TMP_MULLE_GRAPHICS_JS_DIR}/DependenciesAndLibraries.cmake" OPTIONAL)
+               include( "${_TMP_MULLE__AEX__GL_DIR}/DependenciesAndLibraries.cmake" OPTIONAL)
                #
                list( GET _TMP_INHERIT_OBJC_DEPS -1 NO_INHERIT_OBJC_DEPS)
                list( REMOVE_AT _TMP_INHERIT_OBJC_DEPS -1)
-               list( REMOVE_ITEM CMAKE_MODULE_PATH "${_TMP_MULLE_GRAPHICS_JS_DIR}")
+               list( REMOVE_ITEM CMAKE_MODULE_PATH "${_TMP_MULLE__AEX__GL_DIR}")
                #
-               unset( MULLE_GRAPHICS_JS_DEFINITIONS)
-               unset( MULLE_GRAPHICS_JS_RENDEZVOUS_GLOBALS)
-               include( "${_TMP_MULLE_GRAPHICS_JS_DIR}/Definitions.cmake" OPTIONAL)
-               list( APPEND INHERITED_DEFINITIONS ${MULLE_GRAPHICS_JS_DEFINITIONS})
-               include( "${_TMP_MULLE_GRAPHICS_JS_DIR}/Definitions.cmake" OPTIONAL)
-               list( APPEND RENDEZVOUS_GLOBALS ${MULLE_GRAPHICS_JS_RENDEZVOUS_GLOBALS})
+               unset( MULLE__AEX__GL_DEFINITIONS)
+               unset( MULLE__AEX__GL_RENDEZVOUS_GLOBALS)
+               include( "${_TMP_MULLE__AEX__GL_DIR}/Definitions.cmake" OPTIONAL)
+               list( APPEND INHERITED_DEFINITIONS ${MULLE__AEX__GL_DEFINITIONS})
+               include( "${_TMP_MULLE__AEX__GL_DIR}/Definitions.cmake" OPTIONAL)
+               list( APPEND RENDEZVOUS_GLOBALS ${MULLE__AEX__GL_RENDEZVOUS_GLOBALS})
                break()
             else()
-               message( STATUS "${_TMP_MULLE_GRAPHICS_JS_DIR} not found")
+               message( STATUS "${_TMP_MULLE__AEX__GL_DIR} not found")
             endif()
          endforeach()
-         #
-         # Search for "MulleObjCDeps+<name>.h" in include directory.
-         # Disable with: `mulle-sourcetree mark MulleGraphicsJS no-cmake-loader`
-         #
-         if( NOT NO_INHERIT_OBJC_DEPS)
-            foreach( _TMP_MULLE_GRAPHICS_JS_NAME "MulleGraphicsJS")
-               set( _TMP_MULLE_GRAPHICS_JS_FILE "${_TMP_MULLE_GRAPHICS_JS_ROOT}/include/${_TMP_MULLE_GRAPHICS_JS_NAME}/MulleObjCDeps+${_TMP_MULLE_GRAPHICS_JS_NAME}.h")
-               if( EXISTS "${_TMP_MULLE_GRAPHICS_JS_FILE}")
-                  list( APPEND INHERITED_OBJC_DEPS ${_TMP_MULLE_GRAPHICS_JS_FILE})
-                  break()
-               endif()
-            endforeach()
-         endif()
    else()
-      # Disable with: `mulle-sourcetree mark MulleGraphicsJS no-require-link`
-      message( SEND_ERROR "MULLE_GRAPHICS_JS_LIBRARY was not found in ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleGraphicsJS${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
-${MULLE_PREFERRED_LIBRARY_PREFIX}MulleGraphicsJS${MULLE_PREFERRED_LIBRARY_SUFFIX}
-${MULLE_FALLBACK_LIBRARY_PREFIX}MulleGraphicsJS${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
-${MULLE_FALLBACK_LIBRARY_PREFIX}MulleGraphicsJS${MULLE_FALLBACK_LIBRARY_SUFFIX}
-MulleGraphicsJS")
-   endif()
-endif()
-
-
-#
-# Generated from sourcetree: A2B94FA0-644C-4A02-89B5-16CC53B96233;MulleVideo;no-singlephase;
-# Disable with : `mulle-sourcetree mark MulleVideo no-link`
-# Disable for this platform: `mulle-sourcetree mark MulleVideo no-cmake-platform-${MULLE_UNAME}`
-# Disable for a sdk: `mulle-sourcetree mark MulleVideo no-cmake-sdk-<name>`
-#
-if( COLLECT_ALL_LOAD_DEPENDENCY_LIBRARIES_AS_NAMES)
-   list( APPEND ALL_LOAD_DEPENDENCY_LIBRARIES "MulleVideo")
-else()
-   if( NOT MULLE_VIDEO_LIBRARY)
-      foreach( _TMP_MULLE_VIDEO_LIBRARY_TARGET MulleVideo)
-         if( TARGET ${_TMP_MULLE_VIDEO_LIBRARY_TARGET})
-            set( MULLE_VIDEO_LIBRARY ${_TMP_MULLE_VIDEO_LIBRARY_TARGET})
-            break()
-         endif()
-      endforeach()
-      if( NOT MULLE_VIDEO_LIBRARY)
-         find_library( MULLE_VIDEO_LIBRARY NAMES
-            ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleVideo${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
-            ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleVideo${MULLE_PREFERRED_LIBRARY_SUFFIX}
-            ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleVideo${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
-            ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleVideo${MULLE_FALLBACK_LIBRARY_SUFFIX}
-            MulleVideo
-            NO_CMAKE_SYSTEM_PATH NO_SYSTEM_ENVIRONMENT_PATH NO_CMAKE_FIND_ROOT_PATH
-         )
-         if( NOT MULLE_VIDEO_LIBRARY AND NOT DEPENDENCY_IGNORE_SYSTEM_LIBRARIES)
-            find_library( MULLE_VIDEO_LIBRARY NAMES
-               ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleVideo${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
-               ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleVideo${MULLE_PREFERRED_LIBRARY_SUFFIX}
-               ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleVideo${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
-               ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleVideo${MULLE_FALLBACK_LIBRARY_SUFFIX}
-               MulleVideo
-            )
-         endif()
-      endif()
-      message( STATUS "MULLE_VIDEO_LIBRARY is ${MULLE_VIDEO_LIBRARY}")
-   endif()
-   if( MULLE_VIDEO_LIBRARY)
-         #
-         # Add MULLE_VIDEO_LIBRARY to ALL_LOAD_DEPENDENCY_LIBRARIES list.
-         # Disable with: `mulle-sourcetree mark MulleVideo no-cmake-add`
-         #
-         if( NOT ${MULLE_VIDEO_LIBRARY} IN_LIST ALL_LOAD_DEPENDENCY_LIBRARIES)
-            list( APPEND ALL_LOAD_DEPENDENCY_LIBRARIES ${MULLE_VIDEO_LIBRARY})
-         endif()
-         #
-         # Inherit information from dependency.
-         # Encompasses: no-cmake-searchpath,no-cmake-dependency,no-cmake-loader
-         # Disable with: `mulle-sourcetree mark MulleVideo no-cmake-inherit`
-         #
-         # temporarily expand CMAKE_MODULE_PATH
-         get_filename_component( _TMP_MULLE_VIDEO_ROOT "${MULLE_VIDEO_LIBRARY}" DIRECTORY)
-         get_filename_component( _TMP_MULLE_VIDEO_ROOT "${_TMP_MULLE_VIDEO_ROOT}" DIRECTORY)
-         #
-         #
-         # Search for "Definitions.cmake" and "DependenciesAndLibraries.cmake" to include.
-         # Disable with: `mulle-sourcetree mark MulleVideo no-cmake-dependency`
-         #
-         foreach( _TMP_MULLE_VIDEO_NAME "MulleVideo")
-            set( _TMP_MULLE_VIDEO_DIR "${_TMP_MULLE_VIDEO_ROOT}/include/${_TMP_MULLE_VIDEO_NAME}/cmake")
-            # use explicit path to avoid "surprises"
-            if( IS_DIRECTORY "${_TMP_MULLE_VIDEO_DIR}")
-               list( INSERT CMAKE_MODULE_PATH 0 "${_TMP_MULLE_VIDEO_DIR}")
-               # we only want top level INHERIT_OBJC_DEPS, so disable them
-               if( NOT NO_INHERIT_OBJC_DEPS)
-                  set( NO_INHERIT_OBJC_DEPS OFF)
-               endif()
-               list( APPEND _TMP_INHERIT_OBJC_DEPS ${NO_INHERIT_OBJC_DEPS})
-               set( NO_INHERIT_OBJC_DEPS ON)
-               #
-               include( "${_TMP_MULLE_VIDEO_DIR}/DependenciesAndLibraries.cmake" OPTIONAL)
-               #
-               list( GET _TMP_INHERIT_OBJC_DEPS -1 NO_INHERIT_OBJC_DEPS)
-               list( REMOVE_AT _TMP_INHERIT_OBJC_DEPS -1)
-               list( REMOVE_ITEM CMAKE_MODULE_PATH "${_TMP_MULLE_VIDEO_DIR}")
-               #
-               unset( MULLE_VIDEO_DEFINITIONS)
-               unset( MULLE_VIDEO_RENDEZVOUS_GLOBALS)
-               include( "${_TMP_MULLE_VIDEO_DIR}/Definitions.cmake" OPTIONAL)
-               list( APPEND INHERITED_DEFINITIONS ${MULLE_VIDEO_DEFINITIONS})
-               include( "${_TMP_MULLE_VIDEO_DIR}/Definitions.cmake" OPTIONAL)
-               list( APPEND RENDEZVOUS_GLOBALS ${MULLE_VIDEO_RENDEZVOUS_GLOBALS})
-               break()
-            else()
-               message( STATUS "${_TMP_MULLE_VIDEO_DIR} not found")
-            endif()
-         endforeach()
-         #
-         # Search for "MulleObjCDeps+<name>.h" in include directory.
-         # Disable with: `mulle-sourcetree mark MulleVideo no-cmake-loader`
-         #
-         if( NOT NO_INHERIT_OBJC_DEPS)
-            foreach( _TMP_MULLE_VIDEO_NAME "MulleVideo")
-               set( _TMP_MULLE_VIDEO_FILE "${_TMP_MULLE_VIDEO_ROOT}/include/${_TMP_MULLE_VIDEO_NAME}/MulleObjCDeps+${_TMP_MULLE_VIDEO_NAME}.h")
-               if( EXISTS "${_TMP_MULLE_VIDEO_FILE}")
-                  list( APPEND INHERITED_OBJC_DEPS ${_TMP_MULLE_VIDEO_FILE})
-                  break()
-               endif()
-            endforeach()
-         endif()
-   else()
-      # Disable with: `mulle-sourcetree mark MulleVideo no-require-link`
-      message( SEND_ERROR "MULLE_VIDEO_LIBRARY was not found in ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleVideo${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
-${MULLE_PREFERRED_LIBRARY_PREFIX}MulleVideo${MULLE_PREFERRED_LIBRARY_SUFFIX}
-${MULLE_FALLBACK_LIBRARY_PREFIX}MulleVideo${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
-${MULLE_FALLBACK_LIBRARY_PREFIX}MulleVideo${MULLE_FALLBACK_LIBRARY_SUFFIX}
-MulleVideo")
-   endif()
-endif()
-
-
-#
-# Generated from sourcetree: 3202C42B-C7B2-49C4-B987-8615C16D1ADF;MulleObjC-startup;no-cmake-dependency,no-cmake-loader,no-cmake-searchpath,no-dynamic-link,no-header,no-intermediate-link;
-# Disable with : `mulle-sourcetree mark MulleObjC-startup no-link`
-# Disable for this platform: `mulle-sourcetree mark MulleObjC-startup no-cmake-platform-${MULLE_UNAME}`
-# Disable for a sdk: `mulle-sourcetree mark MulleObjC-startup no-cmake-sdk-<name>`
-#
-if( COLLECT_STARTUP_ALL_LOAD_DEPENDENCY_LIBRARIES_AS_NAMES)
-   list( APPEND STARTUP_ALL_LOAD_DEPENDENCY_LIBRARIES "MulleObjC-startup")
-else()
-   if( NOT MULLE_OBJC__STARTUP_LIBRARY)
-      foreach( _TMP_MULLE_OBJC__STARTUP_LIBRARY_TARGET MulleObjC-startup)
-         if( TARGET ${_TMP_MULLE_OBJC__STARTUP_LIBRARY_TARGET})
-            set( MULLE_OBJC__STARTUP_LIBRARY ${_TMP_MULLE_OBJC__STARTUP_LIBRARY_TARGET})
-            break()
-         endif()
-      endforeach()
-      if( NOT MULLE_OBJC__STARTUP_LIBRARY)
-         find_library( MULLE_OBJC__STARTUP_LIBRARY NAMES
-            ${CMAKE_STATIC_LIBRARY_PREFIX}MulleObjC-startup${CMAKE_DEBUG_POSTFIX}${CMAKE_STATIC_LIBRARY_SUFFIX}
-            ${CMAKE_STATIC_LIBRARY_PREFIX}MulleObjC-startup${CMAKE_STATIC_LIBRARY_SUFFIX}
-            NO_CMAKE_SYSTEM_PATH NO_SYSTEM_ENVIRONMENT_PATH NO_CMAKE_FIND_ROOT_PATH
-         )
-         if( NOT MULLE_OBJC__STARTUP_LIBRARY AND NOT DEPENDENCY_IGNORE_SYSTEM_LIBRARIES)
-            find_library( MULLE_OBJC__STARTUP_LIBRARY NAMES
-               ${CMAKE_STATIC_LIBRARY_PREFIX}MulleObjC-startup${CMAKE_DEBUG_POSTFIX}${CMAKE_STATIC_LIBRARY_SUFFIX}
-               ${CMAKE_STATIC_LIBRARY_PREFIX}MulleObjC-startup${CMAKE_STATIC_LIBRARY_SUFFIX}
-            )
-         endif()
-      endif()
-      message( STATUS "MULLE_OBJC__STARTUP_LIBRARY is ${MULLE_OBJC__STARTUP_LIBRARY}")
-   endif()
-   if( MULLE_OBJC__STARTUP_LIBRARY)
-         #
-         # Add MULLE_OBJC__STARTUP_LIBRARY to STARTUP_ALL_LOAD_DEPENDENCY_LIBRARIES list.
-         # Disable with: `mulle-sourcetree mark MulleObjC-startup no-cmake-add`
-         #
-         if( NOT ${MULLE_OBJC__STARTUP_LIBRARY} IN_LIST STARTUP_ALL_LOAD_DEPENDENCY_LIBRARIES)
-            list( APPEND STARTUP_ALL_LOAD_DEPENDENCY_LIBRARIES ${MULLE_OBJC__STARTUP_LIBRARY})
-         endif()
-         #
-         # Inherit information from dependency.
-         # Encompasses: no-cmake-searchpath,no-cmake-dependency,no-cmake-loader
-         # Disable with: `mulle-sourcetree mark MulleObjC-startup no-cmake-inherit`
-         #
-         # temporarily expand CMAKE_MODULE_PATH
-         get_filename_component( _TMP_MULLE_OBJC__STARTUP_ROOT "${MULLE_OBJC__STARTUP_LIBRARY}" DIRECTORY)
-         get_filename_component( _TMP_MULLE_OBJC__STARTUP_ROOT "${_TMP_MULLE_OBJC__STARTUP_ROOT}" DIRECTORY)
-         #
-   else()
-      # Disable with: `mulle-sourcetree mark MulleObjC-startup no-require-link`
-      message( SEND_ERROR "MULLE_OBJC__STARTUP_LIBRARY was not found in ${CMAKE_STATIC_LIBRARY_PREFIX}MulleObjC-startup${CMAKE_DEBUG_POSTFIX}${CMAKE_STATIC_LIBRARY_SUFFIX}
-${CMAKE_STATIC_LIBRARY_PREFIX}MulleObjC-startup${CMAKE_STATIC_LIBRARY_SUFFIX}")
+      # Disable with: `mulle-sourcetree mark mulle-aex-gl no-require-link`
+      message( SEND_ERROR "MULLE__AEX__GL_LIBRARY was not found in ${MULLE_PREFERRED_LIBRARY_PREFIX}mulle-aex-gl${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
+${MULLE_PREFERRED_LIBRARY_PREFIX}mulle-aex-gl${MULLE_PREFERRED_LIBRARY_SUFFIX}
+${MULLE_FALLBACK_LIBRARY_PREFIX}mulle-aex-gl${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
+${MULLE_FALLBACK_LIBRARY_PREFIX}mulle-aex-gl${MULLE_FALLBACK_LIBRARY_SUFFIX}
+mulle-aex-gl")
    endif()
 endif()
 
@@ -416,215 +236,6 @@ endif()
 
 
 #
-# Generated from sourcetree: 2937622E-9BAF-4C5D-82B9-A80D28909BD4;mulle-aex-gl;no-all-load,no-cmake-loader,no-cmake-searchpath,no-import;
-# Disable with : `mulle-sourcetree mark mulle-aex-gl no-link`
-# Disable for this platform: `mulle-sourcetree mark mulle-aex-gl no-cmake-platform-${MULLE_UNAME}`
-# Disable for a sdk: `mulle-sourcetree mark mulle-aex-gl no-cmake-sdk-<name>`
-#
-if( COLLECT_DEPENDENCY_LIBRARIES_AS_NAMES)
-   list( APPEND DEPENDENCY_LIBRARIES "mulle-aex-gl")
-else()
-   if( NOT MULLE__AEX__GL_LIBRARY)
-      foreach( _TMP_MULLE__AEX__GL_LIBRARY_TARGET mulle-aex-gl)
-         if( TARGET ${_TMP_MULLE__AEX__GL_LIBRARY_TARGET})
-            set( MULLE__AEX__GL_LIBRARY ${_TMP_MULLE__AEX__GL_LIBRARY_TARGET})
-            break()
-         endif()
-      endforeach()
-      if( NOT MULLE__AEX__GL_LIBRARY)
-         find_library( MULLE__AEX__GL_LIBRARY NAMES
-            ${MULLE_PREFERRED_LIBRARY_PREFIX}mulle-aex-gl${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
-            ${MULLE_PREFERRED_LIBRARY_PREFIX}mulle-aex-gl${MULLE_PREFERRED_LIBRARY_SUFFIX}
-            ${MULLE_FALLBACK_LIBRARY_PREFIX}mulle-aex-gl${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
-            ${MULLE_FALLBACK_LIBRARY_PREFIX}mulle-aex-gl${MULLE_FALLBACK_LIBRARY_SUFFIX}
-            mulle-aex-gl
-            NO_CMAKE_SYSTEM_PATH NO_SYSTEM_ENVIRONMENT_PATH NO_CMAKE_FIND_ROOT_PATH
-         )
-         if( NOT MULLE__AEX__GL_LIBRARY AND NOT DEPENDENCY_IGNORE_SYSTEM_LIBRARIES)
-            find_library( MULLE__AEX__GL_LIBRARY NAMES
-               ${MULLE_PREFERRED_LIBRARY_PREFIX}mulle-aex-gl${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
-               ${MULLE_PREFERRED_LIBRARY_PREFIX}mulle-aex-gl${MULLE_PREFERRED_LIBRARY_SUFFIX}
-               ${MULLE_FALLBACK_LIBRARY_PREFIX}mulle-aex-gl${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
-               ${MULLE_FALLBACK_LIBRARY_PREFIX}mulle-aex-gl${MULLE_FALLBACK_LIBRARY_SUFFIX}
-               mulle-aex-gl
-            )
-         endif()
-      endif()
-      message( STATUS "MULLE__AEX__GL_LIBRARY is ${MULLE__AEX__GL_LIBRARY}")
-   endif()
-   if( MULLE__AEX__GL_LIBRARY)
-         #
-         # Add MULLE__AEX__GL_LIBRARY to DEPENDENCY_LIBRARIES list.
-         # Disable with: `mulle-sourcetree mark mulle-aex-gl no-cmake-add`
-         #
-         if( NOT ${MULLE__AEX__GL_LIBRARY} IN_LIST DEPENDENCY_LIBRARIES)
-            list( APPEND DEPENDENCY_LIBRARIES ${MULLE__AEX__GL_LIBRARY})
-         endif()
-         #
-         # Inherit information from dependency.
-         # Encompasses: no-cmake-searchpath,no-cmake-dependency,no-cmake-loader
-         # Disable with: `mulle-sourcetree mark mulle-aex-gl no-cmake-inherit`
-         #
-         # temporarily expand CMAKE_MODULE_PATH
-         get_filename_component( _TMP_MULLE__AEX__GL_ROOT "${MULLE__AEX__GL_LIBRARY}" DIRECTORY)
-         get_filename_component( _TMP_MULLE__AEX__GL_ROOT "${_TMP_MULLE__AEX__GL_ROOT}" DIRECTORY)
-         #
-         #
-         # Search for "Definitions.cmake" and "DependenciesAndLibraries.cmake" to include.
-         # Disable with: `mulle-sourcetree mark mulle-aex-gl no-cmake-dependency`
-         #
-         foreach( _TMP_MULLE__AEX__GL_NAME "mulle-aex-gl")
-            set( _TMP_MULLE__AEX__GL_DIR "${_TMP_MULLE__AEX__GL_ROOT}/include/${_TMP_MULLE__AEX__GL_NAME}/cmake")
-            # use explicit path to avoid "surprises"
-            if( IS_DIRECTORY "${_TMP_MULLE__AEX__GL_DIR}")
-               list( INSERT CMAKE_MODULE_PATH 0 "${_TMP_MULLE__AEX__GL_DIR}")
-               # we only want top level INHERIT_OBJC_DEPS, so disable them
-               if( NOT NO_INHERIT_OBJC_DEPS)
-                  set( NO_INHERIT_OBJC_DEPS OFF)
-               endif()
-               list( APPEND _TMP_INHERIT_OBJC_DEPS ${NO_INHERIT_OBJC_DEPS})
-               set( NO_INHERIT_OBJC_DEPS ON)
-               #
-               include( "${_TMP_MULLE__AEX__GL_DIR}/DependenciesAndLibraries.cmake" OPTIONAL)
-               #
-               list( GET _TMP_INHERIT_OBJC_DEPS -1 NO_INHERIT_OBJC_DEPS)
-               list( REMOVE_AT _TMP_INHERIT_OBJC_DEPS -1)
-               list( REMOVE_ITEM CMAKE_MODULE_PATH "${_TMP_MULLE__AEX__GL_DIR}")
-               #
-               unset( MULLE__AEX__GL_DEFINITIONS)
-               unset( MULLE__AEX__GL_RENDEZVOUS_GLOBALS)
-               include( "${_TMP_MULLE__AEX__GL_DIR}/Definitions.cmake" OPTIONAL)
-               list( APPEND INHERITED_DEFINITIONS ${MULLE__AEX__GL_DEFINITIONS})
-               include( "${_TMP_MULLE__AEX__GL_DIR}/Definitions.cmake" OPTIONAL)
-               list( APPEND RENDEZVOUS_GLOBALS ${MULLE__AEX__GL_RENDEZVOUS_GLOBALS})
-               break()
-            else()
-               message( STATUS "${_TMP_MULLE__AEX__GL_DIR} not found")
-            endif()
-         endforeach()
-   else()
-      # Disable with: `mulle-sourcetree mark mulle-aex-gl no-require-link`
-      message( SEND_ERROR "MULLE__AEX__GL_LIBRARY was not found in ${MULLE_PREFERRED_LIBRARY_PREFIX}mulle-aex-gl${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
-${MULLE_PREFERRED_LIBRARY_PREFIX}mulle-aex-gl${MULLE_PREFERRED_LIBRARY_SUFFIX}
-${MULLE_FALLBACK_LIBRARY_PREFIX}mulle-aex-gl${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
-${MULLE_FALLBACK_LIBRARY_PREFIX}mulle-aex-gl${MULLE_FALLBACK_LIBRARY_SUFFIX}
-mulle-aex-gl")
-   endif()
-endif()
-
-
-#
-# Generated from sourcetree: ECE85CB3-89C2-4D9E-A9A5-899175652DCD;MulleCGNanovg;;
-# Disable with : `mulle-sourcetree mark MulleCGNanovg no-link`
-# Disable for this platform: `mulle-sourcetree mark MulleCGNanovg no-cmake-platform-${MULLE_UNAME}`
-# Disable for a sdk: `mulle-sourcetree mark MulleCGNanovg no-cmake-sdk-<name>`
-#
-if( COLLECT_ALL_LOAD_DEPENDENCY_LIBRARIES_AS_NAMES)
-   list( APPEND ALL_LOAD_DEPENDENCY_LIBRARIES "MulleCGNanovg")
-else()
-   if( NOT MULLE_CG_NANOVG_LIBRARY)
-      foreach( _TMP_MULLE_CG_NANOVG_LIBRARY_TARGET MulleCGNanovg)
-         if( TARGET ${_TMP_MULLE_CG_NANOVG_LIBRARY_TARGET})
-            set( MULLE_CG_NANOVG_LIBRARY ${_TMP_MULLE_CG_NANOVG_LIBRARY_TARGET})
-            break()
-         endif()
-      endforeach()
-      if( NOT MULLE_CG_NANOVG_LIBRARY)
-         find_library( MULLE_CG_NANOVG_LIBRARY NAMES
-            ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleCGNanovg${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
-            ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleCGNanovg${MULLE_PREFERRED_LIBRARY_SUFFIX}
-            ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleCGNanovg${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
-            ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleCGNanovg${MULLE_FALLBACK_LIBRARY_SUFFIX}
-            MulleCGNanovg
-            NO_CMAKE_SYSTEM_PATH NO_SYSTEM_ENVIRONMENT_PATH NO_CMAKE_FIND_ROOT_PATH
-         )
-         if( NOT MULLE_CG_NANOVG_LIBRARY AND NOT DEPENDENCY_IGNORE_SYSTEM_LIBRARIES)
-            find_library( MULLE_CG_NANOVG_LIBRARY NAMES
-               ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleCGNanovg${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
-               ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleCGNanovg${MULLE_PREFERRED_LIBRARY_SUFFIX}
-               ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleCGNanovg${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
-               ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleCGNanovg${MULLE_FALLBACK_LIBRARY_SUFFIX}
-               MulleCGNanovg
-            )
-         endif()
-      endif()
-      message( STATUS "MULLE_CG_NANOVG_LIBRARY is ${MULLE_CG_NANOVG_LIBRARY}")
-   endif()
-   if( MULLE_CG_NANOVG_LIBRARY)
-         #
-         # Add MULLE_CG_NANOVG_LIBRARY to ALL_LOAD_DEPENDENCY_LIBRARIES list.
-         # Disable with: `mulle-sourcetree mark MulleCGNanovg no-cmake-add`
-         #
-         if( NOT ${MULLE_CG_NANOVG_LIBRARY} IN_LIST ALL_LOAD_DEPENDENCY_LIBRARIES)
-            list( APPEND ALL_LOAD_DEPENDENCY_LIBRARIES ${MULLE_CG_NANOVG_LIBRARY})
-         endif()
-         #
-         # Inherit information from dependency.
-         # Encompasses: no-cmake-searchpath,no-cmake-dependency,no-cmake-loader
-         # Disable with: `mulle-sourcetree mark MulleCGNanovg no-cmake-inherit`
-         #
-         # temporarily expand CMAKE_MODULE_PATH
-         get_filename_component( _TMP_MULLE_CG_NANOVG_ROOT "${MULLE_CG_NANOVG_LIBRARY}" DIRECTORY)
-         get_filename_component( _TMP_MULLE_CG_NANOVG_ROOT "${_TMP_MULLE_CG_NANOVG_ROOT}" DIRECTORY)
-         #
-         #
-         # Search for "Definitions.cmake" and "DependenciesAndLibraries.cmake" to include.
-         # Disable with: `mulle-sourcetree mark MulleCGNanovg no-cmake-dependency`
-         #
-         foreach( _TMP_MULLE_CG_NANOVG_NAME "MulleCGNanovg")
-            set( _TMP_MULLE_CG_NANOVG_DIR "${_TMP_MULLE_CG_NANOVG_ROOT}/include/${_TMP_MULLE_CG_NANOVG_NAME}/cmake")
-            # use explicit path to avoid "surprises"
-            if( IS_DIRECTORY "${_TMP_MULLE_CG_NANOVG_DIR}")
-               list( INSERT CMAKE_MODULE_PATH 0 "${_TMP_MULLE_CG_NANOVG_DIR}")
-               # we only want top level INHERIT_OBJC_DEPS, so disable them
-               if( NOT NO_INHERIT_OBJC_DEPS)
-                  set( NO_INHERIT_OBJC_DEPS OFF)
-               endif()
-               list( APPEND _TMP_INHERIT_OBJC_DEPS ${NO_INHERIT_OBJC_DEPS})
-               set( NO_INHERIT_OBJC_DEPS ON)
-               #
-               include( "${_TMP_MULLE_CG_NANOVG_DIR}/DependenciesAndLibraries.cmake" OPTIONAL)
-               #
-               list( GET _TMP_INHERIT_OBJC_DEPS -1 NO_INHERIT_OBJC_DEPS)
-               list( REMOVE_AT _TMP_INHERIT_OBJC_DEPS -1)
-               list( REMOVE_ITEM CMAKE_MODULE_PATH "${_TMP_MULLE_CG_NANOVG_DIR}")
-               #
-               unset( MULLE_CG_NANOVG_DEFINITIONS)
-               unset( MULLE_CG_NANOVG_RENDEZVOUS_GLOBALS)
-               include( "${_TMP_MULLE_CG_NANOVG_DIR}/Definitions.cmake" OPTIONAL)
-               list( APPEND INHERITED_DEFINITIONS ${MULLE_CG_NANOVG_DEFINITIONS})
-               include( "${_TMP_MULLE_CG_NANOVG_DIR}/Definitions.cmake" OPTIONAL)
-               list( APPEND RENDEZVOUS_GLOBALS ${MULLE_CG_NANOVG_RENDEZVOUS_GLOBALS})
-               break()
-            else()
-               message( STATUS "${_TMP_MULLE_CG_NANOVG_DIR} not found")
-            endif()
-         endforeach()
-         #
-         # Search for "MulleObjCDeps+<name>.h" in include directory.
-         # Disable with: `mulle-sourcetree mark MulleCGNanovg no-cmake-loader`
-         #
-         if( NOT NO_INHERIT_OBJC_DEPS)
-            foreach( _TMP_MULLE_CG_NANOVG_NAME "MulleCGNanovg")
-               set( _TMP_MULLE_CG_NANOVG_FILE "${_TMP_MULLE_CG_NANOVG_ROOT}/include/${_TMP_MULLE_CG_NANOVG_NAME}/MulleObjCDeps+${_TMP_MULLE_CG_NANOVG_NAME}.h")
-               if( EXISTS "${_TMP_MULLE_CG_NANOVG_FILE}")
-                  list( APPEND INHERITED_OBJC_DEPS ${_TMP_MULLE_CG_NANOVG_FILE})
-                  break()
-               endif()
-            endforeach()
-         endif()
-   else()
-      # Disable with: `mulle-sourcetree mark MulleCGNanovg no-require-link`
-      message( SEND_ERROR "MULLE_CG_NANOVG_LIBRARY was not found in ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleCGNanovg${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
-${MULLE_PREFERRED_LIBRARY_PREFIX}MulleCGNanovg${MULLE_PREFERRED_LIBRARY_SUFFIX}
-${MULLE_FALLBACK_LIBRARY_PREFIX}MulleCGNanovg${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
-${MULLE_FALLBACK_LIBRARY_PREFIX}MulleCGNanovg${MULLE_FALLBACK_LIBRARY_SUFFIX}
-MulleCGNanovg")
-   endif()
-endif()
-
-
-#
 # Generated from sourcetree: 8C83645C-6882-4E2E-9492-6D1B8C60B762;MulleCGNanovgGL;;
 # Disable with : `mulle-sourcetree mark MulleCGNanovgGL no-link`
 # Disable for this platform: `mulle-sourcetree mark MulleCGNanovgGL no-cmake-platform-${MULLE_UNAME}`
@@ -731,5 +342,275 @@ ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleCGNanovgGL${MULLE_PREFERRED_LIBRARY_SUFFIX
 ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleCGNanovgGL${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
 ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleCGNanovgGL${MULLE_FALLBACK_LIBRARY_SUFFIX}
 MulleCGNanovgGL")
+   endif()
+endif()
+
+
+#
+# Generated from sourcetree: 80493A7D-8B95-4870-9CE9-45EAC126D300;MulleGraphicsCanvasJS;no-singlephase;
+# Disable with : `mulle-sourcetree mark MulleGraphicsCanvasJS no-link`
+# Disable for this platform: `mulle-sourcetree mark MulleGraphicsCanvasJS no-cmake-platform-${MULLE_UNAME}`
+# Disable for a sdk: `mulle-sourcetree mark MulleGraphicsCanvasJS no-cmake-sdk-<name>`
+#
+if( COLLECT_ALL_LOAD_DEPENDENCY_LIBRARIES_AS_NAMES)
+   list( APPEND ALL_LOAD_DEPENDENCY_LIBRARIES "MulleGraphicsCanvasJS")
+else()
+   if( NOT MULLE_GRAPHICS_CANVAS_JS_LIBRARY)
+      foreach( _TMP_MULLE_GRAPHICS_CANVAS_JS_LIBRARY_TARGET MulleGraphicsCanvasJS)
+         if( TARGET ${_TMP_MULLE_GRAPHICS_CANVAS_JS_LIBRARY_TARGET})
+            set( MULLE_GRAPHICS_CANVAS_JS_LIBRARY ${_TMP_MULLE_GRAPHICS_CANVAS_JS_LIBRARY_TARGET})
+            break()
+         endif()
+      endforeach()
+      if( NOT MULLE_GRAPHICS_CANVAS_JS_LIBRARY)
+         find_library( MULLE_GRAPHICS_CANVAS_JS_LIBRARY NAMES
+            ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleGraphicsCanvasJS${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
+            ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleGraphicsCanvasJS${MULLE_PREFERRED_LIBRARY_SUFFIX}
+            ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleGraphicsCanvasJS${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
+            ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleGraphicsCanvasJS${MULLE_FALLBACK_LIBRARY_SUFFIX}
+            MulleGraphicsCanvasJS
+            NO_CMAKE_SYSTEM_PATH NO_SYSTEM_ENVIRONMENT_PATH NO_CMAKE_FIND_ROOT_PATH
+         )
+         if( NOT MULLE_GRAPHICS_CANVAS_JS_LIBRARY AND NOT DEPENDENCY_IGNORE_SYSTEM_LIBRARIES)
+            find_library( MULLE_GRAPHICS_CANVAS_JS_LIBRARY NAMES
+               ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleGraphicsCanvasJS${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
+               ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleGraphicsCanvasJS${MULLE_PREFERRED_LIBRARY_SUFFIX}
+               ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleGraphicsCanvasJS${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
+               ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleGraphicsCanvasJS${MULLE_FALLBACK_LIBRARY_SUFFIX}
+               MulleGraphicsCanvasJS
+            )
+         endif()
+      endif()
+      message( STATUS "MULLE_GRAPHICS_CANVAS_JS_LIBRARY is ${MULLE_GRAPHICS_CANVAS_JS_LIBRARY}")
+   endif()
+   if( MULLE_GRAPHICS_CANVAS_JS_LIBRARY)
+         #
+         # Add MULLE_GRAPHICS_CANVAS_JS_LIBRARY to ALL_LOAD_DEPENDENCY_LIBRARIES list.
+         # Disable with: `mulle-sourcetree mark MulleGraphicsCanvasJS no-cmake-add`
+         #
+         if( NOT ${MULLE_GRAPHICS_CANVAS_JS_LIBRARY} IN_LIST ALL_LOAD_DEPENDENCY_LIBRARIES)
+            list( APPEND ALL_LOAD_DEPENDENCY_LIBRARIES ${MULLE_GRAPHICS_CANVAS_JS_LIBRARY})
+         endif()
+         #
+         # Inherit information from dependency.
+         # Encompasses: no-cmake-searchpath,no-cmake-dependency,no-cmake-loader
+         # Disable with: `mulle-sourcetree mark MulleGraphicsCanvasJS no-cmake-inherit`
+         #
+         # temporarily expand CMAKE_MODULE_PATH
+         get_filename_component( _TMP_MULLE_GRAPHICS_CANVAS_JS_ROOT "${MULLE_GRAPHICS_CANVAS_JS_LIBRARY}" DIRECTORY)
+         get_filename_component( _TMP_MULLE_GRAPHICS_CANVAS_JS_ROOT "${_TMP_MULLE_GRAPHICS_CANVAS_JS_ROOT}" DIRECTORY)
+         #
+         #
+         # Search for "Definitions.cmake" and "DependenciesAndLibraries.cmake" to include.
+         # Disable with: `mulle-sourcetree mark MulleGraphicsCanvasJS no-cmake-dependency`
+         #
+         foreach( _TMP_MULLE_GRAPHICS_CANVAS_JS_NAME "MulleGraphicsCanvasJS")
+            set( _TMP_MULLE_GRAPHICS_CANVAS_JS_DIR "${_TMP_MULLE_GRAPHICS_CANVAS_JS_ROOT}/include/${_TMP_MULLE_GRAPHICS_CANVAS_JS_NAME}/cmake")
+            # use explicit path to avoid "surprises"
+            if( IS_DIRECTORY "${_TMP_MULLE_GRAPHICS_CANVAS_JS_DIR}")
+               list( INSERT CMAKE_MODULE_PATH 0 "${_TMP_MULLE_GRAPHICS_CANVAS_JS_DIR}")
+               # we only want top level INHERIT_OBJC_DEPS, so disable them
+               if( NOT NO_INHERIT_OBJC_DEPS)
+                  set( NO_INHERIT_OBJC_DEPS OFF)
+               endif()
+               list( APPEND _TMP_INHERIT_OBJC_DEPS ${NO_INHERIT_OBJC_DEPS})
+               set( NO_INHERIT_OBJC_DEPS ON)
+               #
+               include( "${_TMP_MULLE_GRAPHICS_CANVAS_JS_DIR}/DependenciesAndLibraries.cmake" OPTIONAL)
+               #
+               list( GET _TMP_INHERIT_OBJC_DEPS -1 NO_INHERIT_OBJC_DEPS)
+               list( REMOVE_AT _TMP_INHERIT_OBJC_DEPS -1)
+               list( REMOVE_ITEM CMAKE_MODULE_PATH "${_TMP_MULLE_GRAPHICS_CANVAS_JS_DIR}")
+               #
+               unset( MULLE_GRAPHICS_CANVAS_JS_DEFINITIONS)
+               unset( MULLE_GRAPHICS_CANVAS_JS_RENDEZVOUS_GLOBALS)
+               include( "${_TMP_MULLE_GRAPHICS_CANVAS_JS_DIR}/Definitions.cmake" OPTIONAL)
+               list( APPEND INHERITED_DEFINITIONS ${MULLE_GRAPHICS_CANVAS_JS_DEFINITIONS})
+               include( "${_TMP_MULLE_GRAPHICS_CANVAS_JS_DIR}/Definitions.cmake" OPTIONAL)
+               list( APPEND RENDEZVOUS_GLOBALS ${MULLE_GRAPHICS_CANVAS_JS_RENDEZVOUS_GLOBALS})
+               break()
+            else()
+               message( STATUS "${_TMP_MULLE_GRAPHICS_CANVAS_JS_DIR} not found")
+            endif()
+         endforeach()
+         #
+         # Search for "MulleObjCDeps+<name>.h" in include directory.
+         # Disable with: `mulle-sourcetree mark MulleGraphicsCanvasJS no-cmake-loader`
+         #
+         if( NOT NO_INHERIT_OBJC_DEPS)
+            foreach( _TMP_MULLE_GRAPHICS_CANVAS_JS_NAME "MulleGraphicsCanvasJS")
+               set( _TMP_MULLE_GRAPHICS_CANVAS_JS_FILE "${_TMP_MULLE_GRAPHICS_CANVAS_JS_ROOT}/include/${_TMP_MULLE_GRAPHICS_CANVAS_JS_NAME}/MulleObjCDeps+${_TMP_MULLE_GRAPHICS_CANVAS_JS_NAME}.h")
+               if( EXISTS "${_TMP_MULLE_GRAPHICS_CANVAS_JS_FILE}")
+                  list( APPEND INHERITED_OBJC_DEPS ${_TMP_MULLE_GRAPHICS_CANVAS_JS_FILE})
+                  break()
+               endif()
+            endforeach()
+         endif()
+   else()
+      # Disable with: `mulle-sourcetree mark MulleGraphicsCanvasJS no-require-link`
+      message( SEND_ERROR "MULLE_GRAPHICS_CANVAS_JS_LIBRARY was not found in ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleGraphicsCanvasJS${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
+${MULLE_PREFERRED_LIBRARY_PREFIX}MulleGraphicsCanvasJS${MULLE_PREFERRED_LIBRARY_SUFFIX}
+${MULLE_FALLBACK_LIBRARY_PREFIX}MulleGraphicsCanvasJS${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
+${MULLE_FALLBACK_LIBRARY_PREFIX}MulleGraphicsCanvasJS${MULLE_FALLBACK_LIBRARY_SUFFIX}
+MulleGraphicsCanvasJS")
+   endif()
+endif()
+
+
+#
+# Generated from sourcetree: A2B94FA0-644C-4A02-89B5-16CC53B96233;MulleVideo;no-singlephase;
+# Disable with : `mulle-sourcetree mark MulleVideo no-link`
+# Disable for this platform: `mulle-sourcetree mark MulleVideo no-cmake-platform-${MULLE_UNAME}`
+# Disable for a sdk: `mulle-sourcetree mark MulleVideo no-cmake-sdk-<name>`
+#
+if( COLLECT_ALL_LOAD_DEPENDENCY_LIBRARIES_AS_NAMES)
+   list( APPEND ALL_LOAD_DEPENDENCY_LIBRARIES "MulleVideo")
+else()
+   if( NOT MULLE_VIDEO_LIBRARY)
+      foreach( _TMP_MULLE_VIDEO_LIBRARY_TARGET MulleVideo)
+         if( TARGET ${_TMP_MULLE_VIDEO_LIBRARY_TARGET})
+            set( MULLE_VIDEO_LIBRARY ${_TMP_MULLE_VIDEO_LIBRARY_TARGET})
+            break()
+         endif()
+      endforeach()
+      if( NOT MULLE_VIDEO_LIBRARY)
+         find_library( MULLE_VIDEO_LIBRARY NAMES
+            ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleVideo${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
+            ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleVideo${MULLE_PREFERRED_LIBRARY_SUFFIX}
+            ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleVideo${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
+            ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleVideo${MULLE_FALLBACK_LIBRARY_SUFFIX}
+            MulleVideo
+            NO_CMAKE_SYSTEM_PATH NO_SYSTEM_ENVIRONMENT_PATH NO_CMAKE_FIND_ROOT_PATH
+         )
+         if( NOT MULLE_VIDEO_LIBRARY AND NOT DEPENDENCY_IGNORE_SYSTEM_LIBRARIES)
+            find_library( MULLE_VIDEO_LIBRARY NAMES
+               ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleVideo${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
+               ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleVideo${MULLE_PREFERRED_LIBRARY_SUFFIX}
+               ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleVideo${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
+               ${MULLE_FALLBACK_LIBRARY_PREFIX}MulleVideo${MULLE_FALLBACK_LIBRARY_SUFFIX}
+               MulleVideo
+            )
+         endif()
+      endif()
+      message( STATUS "MULLE_VIDEO_LIBRARY is ${MULLE_VIDEO_LIBRARY}")
+   endif()
+   if( MULLE_VIDEO_LIBRARY)
+         #
+         # Add MULLE_VIDEO_LIBRARY to ALL_LOAD_DEPENDENCY_LIBRARIES list.
+         # Disable with: `mulle-sourcetree mark MulleVideo no-cmake-add`
+         #
+         if( NOT ${MULLE_VIDEO_LIBRARY} IN_LIST ALL_LOAD_DEPENDENCY_LIBRARIES)
+            list( APPEND ALL_LOAD_DEPENDENCY_LIBRARIES ${MULLE_VIDEO_LIBRARY})
+         endif()
+         #
+         # Inherit information from dependency.
+         # Encompasses: no-cmake-searchpath,no-cmake-dependency,no-cmake-loader
+         # Disable with: `mulle-sourcetree mark MulleVideo no-cmake-inherit`
+         #
+         # temporarily expand CMAKE_MODULE_PATH
+         get_filename_component( _TMP_MULLE_VIDEO_ROOT "${MULLE_VIDEO_LIBRARY}" DIRECTORY)
+         get_filename_component( _TMP_MULLE_VIDEO_ROOT "${_TMP_MULLE_VIDEO_ROOT}" DIRECTORY)
+         #
+         #
+         # Search for "Definitions.cmake" and "DependenciesAndLibraries.cmake" to include.
+         # Disable with: `mulle-sourcetree mark MulleVideo no-cmake-dependency`
+         #
+         foreach( _TMP_MULLE_VIDEO_NAME "MulleVideo")
+            set( _TMP_MULLE_VIDEO_DIR "${_TMP_MULLE_VIDEO_ROOT}/include/${_TMP_MULLE_VIDEO_NAME}/cmake")
+            # use explicit path to avoid "surprises"
+            if( IS_DIRECTORY "${_TMP_MULLE_VIDEO_DIR}")
+               list( INSERT CMAKE_MODULE_PATH 0 "${_TMP_MULLE_VIDEO_DIR}")
+               # we only want top level INHERIT_OBJC_DEPS, so disable them
+               if( NOT NO_INHERIT_OBJC_DEPS)
+                  set( NO_INHERIT_OBJC_DEPS OFF)
+               endif()
+               list( APPEND _TMP_INHERIT_OBJC_DEPS ${NO_INHERIT_OBJC_DEPS})
+               set( NO_INHERIT_OBJC_DEPS ON)
+               #
+               include( "${_TMP_MULLE_VIDEO_DIR}/DependenciesAndLibraries.cmake" OPTIONAL)
+               #
+               list( GET _TMP_INHERIT_OBJC_DEPS -1 NO_INHERIT_OBJC_DEPS)
+               list( REMOVE_AT _TMP_INHERIT_OBJC_DEPS -1)
+               list( REMOVE_ITEM CMAKE_MODULE_PATH "${_TMP_MULLE_VIDEO_DIR}")
+               #
+               unset( MULLE_VIDEO_DEFINITIONS)
+               unset( MULLE_VIDEO_RENDEZVOUS_GLOBALS)
+               include( "${_TMP_MULLE_VIDEO_DIR}/Definitions.cmake" OPTIONAL)
+               list( APPEND INHERITED_DEFINITIONS ${MULLE_VIDEO_DEFINITIONS})
+               include( "${_TMP_MULLE_VIDEO_DIR}/Definitions.cmake" OPTIONAL)
+               list( APPEND RENDEZVOUS_GLOBALS ${MULLE_VIDEO_RENDEZVOUS_GLOBALS})
+               break()
+            else()
+               message( STATUS "${_TMP_MULLE_VIDEO_DIR} not found")
+            endif()
+         endforeach()
+         #
+         # Search for "MulleObjCDeps+<name>.h" in include directory.
+         # Disable with: `mulle-sourcetree mark MulleVideo no-cmake-loader`
+         #
+         if( NOT NO_INHERIT_OBJC_DEPS)
+            foreach( _TMP_MULLE_VIDEO_NAME "MulleVideo")
+               set( _TMP_MULLE_VIDEO_FILE "${_TMP_MULLE_VIDEO_ROOT}/include/${_TMP_MULLE_VIDEO_NAME}/MulleObjCDeps+${_TMP_MULLE_VIDEO_NAME}.h")
+               if( EXISTS "${_TMP_MULLE_VIDEO_FILE}")
+                  list( APPEND INHERITED_OBJC_DEPS ${_TMP_MULLE_VIDEO_FILE})
+                  break()
+               endif()
+            endforeach()
+         endif()
+   else()
+      # Disable with: `mulle-sourcetree mark MulleVideo no-require-link`
+      message( SEND_ERROR "MULLE_VIDEO_LIBRARY was not found in ${MULLE_PREFERRED_LIBRARY_PREFIX}MulleVideo${CMAKE_DEBUG_POSTFIX}${MULLE_PREFERRED_LIBRARY_SUFFIX}
+${MULLE_PREFERRED_LIBRARY_PREFIX}MulleVideo${MULLE_PREFERRED_LIBRARY_SUFFIX}
+${MULLE_FALLBACK_LIBRARY_PREFIX}MulleVideo${CMAKE_DEBUG_POSTFIX}${MULLE_FALLBACK_LIBRARY_SUFFIX}
+${MULLE_FALLBACK_LIBRARY_PREFIX}MulleVideo${MULLE_FALLBACK_LIBRARY_SUFFIX}
+MulleVideo")
+   endif()
+endif()
+
+
+#
+# Generated from sourcetree: A0CCC746-C42E-4E2A-9A90-79337E0C9B61;MulleObjC-startup;no-cmake-inherit,no-dynamic-link,no-header,no-intermediate-link,no-singlephase;
+# Disable with : `mulle-sourcetree mark MulleObjC-startup no-link`
+# Disable for this platform: `mulle-sourcetree mark MulleObjC-startup no-cmake-platform-${MULLE_UNAME}`
+# Disable for a sdk: `mulle-sourcetree mark MulleObjC-startup no-cmake-sdk-<name>`
+#
+if( COLLECT_STARTUP_ALL_LOAD_DEPENDENCY_LIBRARIES_AS_NAMES)
+   list( APPEND STARTUP_ALL_LOAD_DEPENDENCY_LIBRARIES "MulleObjC-startup")
+else()
+   if( NOT MULLE_OBJC__STARTUP_LIBRARY)
+      foreach( _TMP_MULLE_OBJC__STARTUP_LIBRARY_TARGET MulleObjC-startup)
+         if( TARGET ${_TMP_MULLE_OBJC__STARTUP_LIBRARY_TARGET})
+            set( MULLE_OBJC__STARTUP_LIBRARY ${_TMP_MULLE_OBJC__STARTUP_LIBRARY_TARGET})
+            break()
+         endif()
+      endforeach()
+      if( NOT MULLE_OBJC__STARTUP_LIBRARY)
+         find_library( MULLE_OBJC__STARTUP_LIBRARY NAMES
+            ${CMAKE_STATIC_LIBRARY_PREFIX}MulleObjC-startup${CMAKE_DEBUG_POSTFIX}${CMAKE_STATIC_LIBRARY_SUFFIX}
+            ${CMAKE_STATIC_LIBRARY_PREFIX}MulleObjC-startup${CMAKE_STATIC_LIBRARY_SUFFIX}
+            NO_CMAKE_SYSTEM_PATH NO_SYSTEM_ENVIRONMENT_PATH NO_CMAKE_FIND_ROOT_PATH
+         )
+         if( NOT MULLE_OBJC__STARTUP_LIBRARY AND NOT DEPENDENCY_IGNORE_SYSTEM_LIBRARIES)
+            find_library( MULLE_OBJC__STARTUP_LIBRARY NAMES
+               ${CMAKE_STATIC_LIBRARY_PREFIX}MulleObjC-startup${CMAKE_DEBUG_POSTFIX}${CMAKE_STATIC_LIBRARY_SUFFIX}
+               ${CMAKE_STATIC_LIBRARY_PREFIX}MulleObjC-startup${CMAKE_STATIC_LIBRARY_SUFFIX}
+            )
+         endif()
+      endif()
+      message( STATUS "MULLE_OBJC__STARTUP_LIBRARY is ${MULLE_OBJC__STARTUP_LIBRARY}")
+   endif()
+   if( MULLE_OBJC__STARTUP_LIBRARY)
+         #
+         # Add MULLE_OBJC__STARTUP_LIBRARY to STARTUP_ALL_LOAD_DEPENDENCY_LIBRARIES list.
+         # Disable with: `mulle-sourcetree mark MulleObjC-startup no-cmake-add`
+         #
+         if( NOT ${MULLE_OBJC__STARTUP_LIBRARY} IN_LIST STARTUP_ALL_LOAD_DEPENDENCY_LIBRARIES)
+            list( APPEND STARTUP_ALL_LOAD_DEPENDENCY_LIBRARIES ${MULLE_OBJC__STARTUP_LIBRARY})
+         endif()
+         # intentionally left blank
+   else()
+      # Disable with: `mulle-sourcetree mark MulleObjC-startup no-require-link`
+      message( SEND_ERROR "MULLE_OBJC__STARTUP_LIBRARY was not found in ${CMAKE_STATIC_LIBRARY_PREFIX}MulleObjC-startup${CMAKE_DEBUG_POSTFIX}${CMAKE_STATIC_LIBRARY_SUFFIX}
+${CMAKE_STATIC_LIBRARY_PREFIX}MulleObjC-startup${CMAKE_STATIC_LIBRARY_SUFFIX}")
    endif()
 endif()

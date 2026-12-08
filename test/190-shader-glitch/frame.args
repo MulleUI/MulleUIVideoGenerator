@@ -1,0 +1,5 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# One frame is enough. The script binds a displacement map as a second
+# sampler, runs the glitch shader and checks the shifted and unshifted pixels.
+--frame frame.js --frames 1 --width 32 --height 24 --fps 10 --unpaced

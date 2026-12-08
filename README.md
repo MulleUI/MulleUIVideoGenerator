@@ -5,28 +5,26 @@ Part of [MulleUI](https://github.com/MulleUI) — UIKit-shaped modular GUI libra
 #### 🎬 Draws a MulleJS canvas script into an AVI movie or animated GIF, one script run per frame
 
 MulleUIVideoGenerator is the executable an agent starts to steer MulleUI
-graphics with nothing but a JavaScript file. It creates a bitmap context,
-hands the context to MulleJS as an HTML5-canvas-style `ctx`, and runs
-the frame script again on every frame. Editing the script changes the
-running render, there is no compile step.
+graphics with nothing but a JavaScript file. It creates a NanoVG context on
+aex-gl's software GLES2 backend, hands the context to MulleJS as an
+HTML5-canvas-style `ctx`, and runs the frame script again on every frame.
+Editing the script changes the running render, there is no compile step.
 
-There is no window and no UIApplication: the context rasterizes on the CPU,
-so a run needs no display, no GPU and no window server. Every emitted
-frame goes into an AVI movie (MJPEG), or an animated GIF when the `--output`
-name ends in `.gif`, so a run produces a file without anything ever being
-displayed.
+There is no window and no UIApplication: aex-gl rasterizes in software and
+NanoVG draws into its framebuffer, so a run needs no display, no GPU and no
+window server. Every emitted frame goes into an AVI movie (MJPEG), or an
+animated GIF when the `--output` name ends in `.gif`, so a run produces a file
+without anything ever being displayed.
+
+![Six panels of demo/canvas2d-showcase.js animating: a tiled pattern scrolling, rounded rectangles whose radii pulse, Path2D shapes turning, a matrix transform rotating, a hit-test probe crossing the shape, and letter spacing that widens and tightens](images/canvas2d-showcase.gif)
 
 ## Notes
 
 - The context is the whole canvas: no title bar, no resize, so `width` and
   `height` stay what `--width` and `--height` said. Both are rounded to whole
   pixels, because a pixel buffer cannot hold a fraction of one.
-- This build links Cairo only, which is why it has no window backend. That is
-  a backend bug, not a property of the generator: Cairo and NanoVG currently
-  cannot share a binary because both override `-[CGContext forgetTextureID:]`
-  (see `MulleCGCairo/BUGREPORT-cairo-nanovg-coexistence.md`). Once texture
-  bookkeeping is dispatched through the backend function table, a windowed
-  build becomes possible and `--headless` has a meaning again.
+- The renderer is headless by construction: there is no window backend to
+  switch to, so `--headless` is only kept for command-line compatibility.
 
 ## Build
 
@@ -73,8 +71,8 @@ MulleUIVideoGenerator [options] <frame-script.js>
    --serve           serve the emitted frames as an MJPEG stream on
                      http://127.0.0.1:8088/ for a browser to watch
    --serve-port <n>  the port --serve listens on (default 8088)
-   --headless        accepted and ignored, the generator always renders on
-                     the CPU
+   --headless        accepted and ignored, the generator always renders in
+                     software
    --version         print the version and exit
    --help            this text
 ```
@@ -103,6 +101,23 @@ frames):
 mulle-sde run -- --setup demo/setup.js --unpaced --frames 5 --fps 10 \
                  --width 480 --height 360 --output anim5.avi demo/anim5.js
 ```
+
+## Demo gallery
+
+The files under `images/` are checked-in previews written by the generator, so
+the demos can be watched without building or running anything. The commands
+that produced them are in [HOWTO-JAVASCRIPT.md](HOWTO-JAVASCRIPT.md).
+
+| | | |
+| --- | --- | --- |
+| <img src="images/frame.gif" width="240" alt="demo/frame.js"> | <img src="images/anim5.gif" width="240" alt="demo/anim5.js"> | <img src="images/plasma.gif" width="240" alt="demo/plasma.js"> |
+| `demo/frame.js` | `demo/anim5.js` | `demo/plasma.js` |
+| <img src="images/texture.gif" width="240" alt="demo/texture.js"> | <img src="images/font.gif" width="240" alt="demo/font.js"> | <img src="images/layout.gif" width="240" alt="demo/layout.js"> |
+| `demo/texture.js` | `demo/font.js` | `demo/layout.js` |
+| <img src="images/kitchensink.gif" width="240" alt="demo/kitchensink.js"> | <img src="images/screensaver.gif" width="240" alt="demo/screensaver.js"> | <img src="images/layer.gif" width="240" alt="demo/layer.js"> |
+| `demo/kitchensink.js` | `demo/screensaver.js` | `demo/layer.js` |
+| <img src="images/pixi-filters.gif" width="240" alt="demo/pixi-filters.js"> | | |
+| `demo/pixi-filters.js` | | |
 
 ## Live streaming
 
@@ -286,6 +301,50 @@ scales frames of a different size to the first frame's size, and is finalized
 when the run stops. The run summary counts GIF frames in `emitted`, so it is
 still a one-line assertion for a scripted render.
 
+## A PNG sequence as a GIF
+
+A script can play a folder of stills instead of drawing. `loadImage` decodes a
+path once and keeps it, so numbering the images by frame costs one decode per
+image and not one per frame — a long run pays for eight decodes, not for eight
+thousand.
+
+`demo/png-sequence.js` takes `sequencePattern` and `sequenceCount` from
+`demo/png-sequence.setup.js`, draws `pngs/png-0.png` ... `pngs/png-7.png` and
+wraps at the count, so the sequence repeats. The stills can come from anywhere;
+this makes them with the generator itself, so the recipe needs nothing else:
+
+``` sh
+mkdir -p pngs
+for i in 0 1 2 3 4 5 6 7; do
+   mulle-sde run -- --frames 1 --start-frame $((i * 20)) \
+                    --width 240 --height 180 \
+                    --snapshot pngs/png-$i.png demo/plasma.js
+done
+mulle-sde run -- --frames 8 --fps 8 --width 240 --height 180 \
+                 --setup demo/png-sequence.setup.js \
+                 --output png-sequence.gif demo/png-sequence.js
+```
+
+`ffprobe` reports `width=240 height=180 nb_read_frames=8`, and `--fps 8` holds
+each image for an eighth of a second. The summary line counts them:
+`frames=8 emitted=8 errors=0`.
+
+Three things a sequence depends on:
+
+- The canvas is the size of the output. A movie or GIF is opened with the size
+  of the first frame it gets, so `--width` and `--height` should match the
+  images; a still of another size is scaled to that first frame.
+- `loadImage` reads below the working directory in the default sandbox. A
+  sequence kept elsewhere needs `--no-sandbox`, or the run draws the missing
+  image placeholder and says why on stderr.
+- A file that is replaced during the run is not re-read: the decode is cached
+  per path for the lifetime of the process. A sequence still being written
+  needs a new run.
+
+`--start-frame` is what makes the recipe above produce different pictures from
+one script: `demo/plasma.js` types at a fixed rate, so a later start frame is a
+later moment of the animation.
+
 ## Single frame snapshots
 
 A whole movie is a clumsy way to find out what a frame looks like. `--snapshot`
@@ -398,6 +457,47 @@ var height = canvas.height;
 `app`, the size is on `canvas`.
 
 Every snippet below starts with that block unless it says otherwise.
+
+### Layers and fragment shaders
+
+`ctx.createLayer( w, h)` returns an offscreen image. Draw into it with
+`ctx.setTarget( layer)`, restore the main canvas with `ctx.setTarget( null)`,
+then run a fragment shader over the baked layer with
+`ctx.applyShader( layer, source, uniforms)`. Composite the result with
+`ctx.composite( image, x, y, w, h)`. Layers are meant to be created once in the
+setup script and reused.
+
+The shader adapter accepts the PixiJS filter ABI: the fragment source declares
+`varying vec2 vTextureCoord` and `uniform sampler2D uTexture`, and the bridge
+supplies `uInputSize`, `uInputClamp` and `uDimensions` from the layer size.
+Image values in the uniform object bind as samplers on texture units after the
+source. A descriptor can override filtering and wrapping:
+
+``` js
+ctx.applyShader( layer, source, {
+   uDisplacementMap: { image: map, filter: "nearest", wrap: "clamp" },
+   uOffset: 100
+});
+```
+
+Pass a layer as the optional fourth argument to reuse it as the output target
+instead of allocating a new image. `demo/pixi-filters.js` runs the CRT, zoom
+blur, God Ray, tilt shift, shockwave, glitch, colour matrix, convolution and
+ASCII filters:
+
+``` sh
+mulle-sde run -- --setup demo/pixi-filters.setup.js \
+                 --frames 240 --output pixi-filters.avi demo/pixi-filters.js
+```
+
+Padding and drop shadow use an explicit oversized layer and composite back at
+a negative offset; see `demo/drop-shadow.js`.
+
+`test/155-layer`, `test/160-shader-layer`, `test/180-shader-pixi`,
+`test/190-shader-glitch`, `test/200-shader-godray`, `test/210-shader-tiltshift`,
+`test/220-shader-colormatrix` and `test/230-shader-convolution` pin the target
+switch, the shader adapter, real Pixi filters and a second-sampler glitch pass.
+The full reference is in `HOWTO-JAVASCRIPT.md`.
 
 ### Sandbox mode
 
@@ -687,18 +787,18 @@ and a `getImageData` round trip among them.
 `globalAlpha` does not reach `drawImage` in the current MulleGraphicsJS bridge:
 it builds the fill pattern with a fixed alpha, so a dimmed image is a low-alpha
 `fillRect` over it, not a `globalAlpha` set before the draw. That is a bridge
-limitation and not a canvas rule; the Cairo backend is not involved.
+limitation and not a canvas rule.
 
 ## Fonts
 
 Eight faces are compiled into the backend and need no file on disk: `sans`,
 `sans-bold`, `sans-italic`, `mono`, `symbols`, `symbols2`, `icons` (entypo) and
 `emoji` (Noto Emoji, monochrome). They are the same faces the NanoVG backend
-carries, so a script naming them renders the same way on both. A name outside
+carries, so a script naming them renders without a font file. A name outside
 that list is looked up in the system fonts, and `loadFont` is for everything
 else.
 
-`loadFont( path, name)` loads a font file — through FreeType in the Cairo
+`loadFont( path, name)` loads a font file — through FreeType in the NanoVG
 backend — and registers it under `name`. That name is what `ctx.font` selects
 afterwards, and it is what `loadFont` returns. A file that can not be read
 returns `undefined`, with one line on stderr:

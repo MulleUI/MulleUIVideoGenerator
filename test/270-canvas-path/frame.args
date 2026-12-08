@@ -1,0 +1,6 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# One unpaced frame that checks current-path preservation around fill(path) and
+# stroke(path), CTM-aware current-path hit testing, nonzero fill, and explicit
+# rejection of evenodd.
+--frame frame.js --frames 1 --width 160 --height 120 --fps 10 --unpaced

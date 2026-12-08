@@ -649,7 +649,7 @@ first, and names the method on the context in the column before HTML5.
 | `cgEllipse( ctx, cx, cy, rx, ry)`                        | an ellipse on the path                                                                                                     | —                                              | `ellipse`, without rotation or arc angles |
 | `cgCircle( ctx, cx, cy, r)`                              | a circle on the path                                                                                                       | —                                              | a full `arc` |
 | `cgRoundedRect( ctx, x, y, w, h, r)`                     | a rounded rect on the path                                                                                                 | —                                              | `roundRect` |
-| `cgRoundedRectVarying( ctx, x, y, w, h, r1, r2, r3, r4)` | per-corner radii; the Cairo backend approximates them with their average, so keep them equal when the picture has to match | —                                              | `roundRect` with an array |
+| `cgRoundedRectVarying( ctx, x, y, w, h, r1, r2, r3, r4)` | per-corner radii; the NanoVG backend draws each corner separately | —                                              | `roundRect` with an array |
 | `cgPathWinding( ctx, CGPathFillStyleHole)`               | even-odd fill rule for the next fill                                                                                       | —                                              | `fill( "evenodd")` |
 | `cgScissor( ctx, x, y, w, h)`                            | clips to the rect                                                                                                          | —                                              | `clip()`, but takes the rect |
 | `cgIntersectScissor( ctx, x, y, w, h)`                   | narrows the current clip                                                                                                   | —                                              | none |
@@ -920,6 +920,162 @@ reads every pixel back and asserts on the RGBA values.
 | `cgPutImageData( ctx, img, dx, dy)`                 | replaces those pixels, ignoring the context       | `putImageData`                                 | same |
 | `cgPutImageData( ctx, img, dx, dy, sx, sy, sw, sh)` | writes only the source rect                       | `putImageData`                                 | same |
 
+## Render targets and layers
+
+`ctx.createLayer( w, h)` creates an offscreen `CGFramebuffer` of any size. It is
+also an image, so it can be drawn or composited like one. Layers belong to the
+context and are meant to be created once, in the setup script, and reused.
+
+``` js
+// setup script
+var ctx   = $('ctx');
+var scene;
+
+if( ! scene)
+   scene = ctx.createLayer( 320, 240);
+```
+
+``` js
+// frame script
+ctx.setTarget( scene);
+   ctx.fillStyle = "#101820";
+   ctx.fillRect( 0, 0, scene.width, scene.height);
+   // draw into the layer
+ctx.setTarget( null);
+
+ctx.composite( scene, 100, 80, 320, 240);
+```
+
+`ctx.setTarget( layer)` switches drawing to the layer; `ctx.setTarget( null)`
+returns to the main canvas. Nested targets are popped one at a time. The canvas
+size follows the target: `ctx.canvas.width` and `ctx.canvas.height` are the
+layer size while it is active and the main size after the restore.
+
+A target switch flushes the current frame and changes the NanoVG viewport, so
+it also resets the drawing state (transform, `fillStyle`, `globalAlpha`, and
+the rest). Set what the next block needs after `setTarget`, not before it.
+
+`ctx.composite( image, x, y, w, h)` draws a layer or filtered image into the
+current target with copy semantics, so transparent pixels in the image replace
+the destination instead of blending with it. The destination rect scales the
+image to `w` by `h`.
+
+| method | what it does |
+| ------ | ------------ |
+| `ctx.createLayer( w, h)` | creates an offscreen layer, returns an image-like object with `width`, `height` |
+| `ctx.setTarget( layer)` | draws into the layer; `null` restores the main canvas |
+| `ctx.composite( img, x, y, w, h)` | copies an image into the current target |
+
+`test/155-layer` pins the target switch, the canvas size and the composite
+result. `demo/layer.js` with `demo/layer.setup.js` draws a turning square into
+a layer and composites it:
+
+``` sh
+mulle-sde run -- --setup demo/layer.setup.js --frames 90 demo/layer.js
+```
+
+![demo/layer.js looping: a red square turning inside a dark offscreen layer, composited into the centre of a light page](images/layer.gif)
+
+The shader method (`ctx.applyShader( img, source, uniforms [, target])`) runs a
+fullscreen fragment shader over a baked layer or image and returns an image.
+Composite the result into the current target. `test/160-shader-layer` pins a red
+layer, an inverting Pixi-style shader and the composited pixel.
+
+The optional fourth argument reuses an existing layer as the output, so a
+multi-pass filter does not allocate a new framebuffer every frame. Pass the
+layer directly or as `{ target: layer }`:
+
+``` js
+ctx.applyShader( scene, blurHorizontal, uniforms, { target: tmp });
+ctx.applyShader( tmp,   blurVertical,   uniforms, { target: out });
+```
+
+The bridge supplies the Pixi frame uniforms from the source dimensions, so a
+Pixi filter source works without extra bookkeeping:
+
+| uniform | value |
+| ------- | ----- |
+| `uInputSize` | `[ width, height, 0, 0 ]` |
+| `uInputClamp` | `[ 0, 0, 1, 1 ]` |
+| `uDimensions` | `[ width, height ]` |
+
+A uniform in the script's object wins over the automatic value. Numbers map to
+`float`, two-element arrays to `vec2`, three-element arrays to `vec3`, and
+four-element arrays to `vec4`. Time-varying values (`uTime`, `uSeed`) are not
+invented by the bridge; pass them from the script.
+
+An image-like value is a sampler uniform. The source image stays on texture
+unit 0; each additional sampler gets the next unit:
+
+``` js
+var filtered = ctx.applyShader( scene, glitchSource, {
+   uDisplacementMap: map,
+   uSeed: 0.5,
+   uOffset: 100
+});
+```
+
+A sampler descriptor sets filtering and wrapping for that use:
+
+``` js
+uDisplacementMap: { image: map, filter: "nearest", wrap: "clamp" }
+```
+
+`filter` is `"nearest"` or `"linear"`. `wrap` is `"clamp"`, `"repeat"`,
+`"repeat-x"`, `"repeat-y"` or `"no-repeat"`. Without a descriptor, the image's
+own flags are used. Loaded images, layers and filtered images all work as
+samplers because the image handle is the texture ID.
+
+`demo/pixi-filters.js` ports the PixiJS filters CRT, zoom blur, God Ray, tilt
+shift, shockwave, glitch, colour matrix, convolution and ASCII. Its setup file
+carries the fragment sources, builds the displacement map and computes their
+uniforms:
+
+``` sh
+mulle-sde run -- --setup demo/pixi-filters.setup.js \
+                 --frames 240 --output pixi-filters.avi demo/pixi-filters.js
+```
+
+![demo/pixi-filters.js looping: the CRT and zoom-blur filters over a dark grid with a yellow ring and red dot](images/pixi-filters.gif)
+
+`test/180-shader-pixi` runs the ASCII filter over a white layer and pins the
+number of lit character pixels. `test/190-shader-glitch` binds a displacement
+map as a second sampler, runs the glitch shader and pins the shifted and
+unshifted pixels. `test/200-shader-godray` checks that the God Ray mist fades
+towards the top of the frame. `test/210-shader-tiltshift` runs the horizontal
+and vertical blur passes and checks the sharp centre and blurred top edge.
+`test/220-shader-colormatrix` applies a packed 5x4 colour matrix,
+`test/230-shader-convolution` runs a 3x3 edge kernel. The colour matrix and
+convolution shaders take packed `vec4` and `vec3` uniforms, so they need no
+matrix or array uniform API.
+
+Padding is explicit: draw the source into a layer larger than the source,
+filter that layer, then composite the result at the negative padding offset.
+`demo/drop-shadow.js` does this. Backdrop blur uses the same idea with an
+explicit backdrop layer, so it does not need a main-framebuffer snapshot.
+
+Bake the source first: `ctx.setTarget( null)` flushes the layer before it
+unbinds it. If `applyShader` is called while the layer is still the current
+target, its NanoVG commands may not have reached the texture yet.
+
+The effect pass is isolated from the script's GL state. Before its fullscreen
+draw it establishes:
+
+| state | value |
+| ----- | ----- |
+| `GL_BLEND` | disabled |
+| `GL_CULL_FACE` | disabled |
+| `GL_DEPTH_TEST` | disabled |
+| `GL_SCISSOR_TEST` | disabled |
+| `GL_STENCIL_TEST` | disabled |
+| color mask | RGBA enabled |
+
+It does not inherit NanoVG's blend/cull/depth/scissor/stencil state, and it does
+not restore the state afterwards. NanoVG re-establishes its own state on the
+next flush. The low-level hook is `cgSetupForEffectRender( ctx)`; scripts
+normally do not need it, but it is available for custom GL work and tests.
+
+
 ## Recipes
 
 | want                           | write |
@@ -929,6 +1085,8 @@ reads every pixel back and asserts on the RGBA values.
 | rounded box                    | `cgFillColor( ctx, c); cgRoundedRect( ctx, x, y, w, h, 12); cgFill( ctx);` |
 | spinning shape                 | `ctx.save(); ctx.translate( cx, cy); ctx.rotate( time); draw at 0, 0; ctx.restore();` |
 | onion skin                     | overdraw: `ctx.globalAlpha = 0.05; ctx.fillRect( 0, 0, width, height); ctx.globalAlpha = 1;` |
+| padded effect                  | draw into a larger layer at `filterPadding`, filter that layer, composite at `-filterPadding` |
+| backdrop blur                  | draw the backdrop into a layer, filter it, composite it, then draw the foreground |
 | text box around a label        | `var m = ctx.measureText( s); ctx.fillRect( x - 8, y - 22, m.width + 16, 30);` |
 | cut a hole                     | `cgPathWinding( ctx, CGPathFillStyleHole)` with two `cgRoundedRect` paths, then `cgFill` |
 | pixel perfect edges            | `Math.round` the x, y, w, h arguments |
@@ -948,6 +1106,13 @@ reads every pixel back and asserts on the RGBA values.
 | `demo/font.js`        | `loadFont`, five sizes, `measureText` |
 | `demo/layout.js`      | `cgTextBox` wrapping into two break widths |
 | `demo/screensaver.js` | `--no-clear` overdraw with a drifting veil |
+| `demo/layer.js`       | an offscreen layer, a target switch and a composite |
+| `demo/png-sequence.js` | plays a numbered PNG sequence, one image per frame |
+| `demo/png-sequence.setup.js` | the pattern and count for `demo/png-sequence.js` |
+| `demo/layer.setup.js` | creates the reusable layer for `demo/layer.js` |
+| `demo/pixi-filters.js` | CRT, zoom blur, God Ray, tilt shift, shockwave, glitch, colour matrix, convolution and ASCII on a reusable layer |
+| `demo/pixi-filters.setup.js` | the Pixi filter sources and uniform helper |
+| `demo/drop-shadow.js` | padded target, drop shadow and a negative-offset composite |
 | `demo/setup.js`       | state and a palette prepared once for the other demos |
 
 ### What they look like

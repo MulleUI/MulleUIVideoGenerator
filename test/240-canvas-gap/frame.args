@@ -1,0 +1,12 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# One unpaced frame at a fixed size. The script exercises the Canvas 2D
+# compatibility gaps that are implemented natively: roundRect, ellipse,
+# getTransform/resetTransform, globalAlpha clamping, createImageData,
+# out-of-bounds getImageData and reset. Every printed value is a pixel or a
+# matrix component, so the golden is proof that the calls reached the backend.
+#
+# The snapshot is part of the test: creating a repeat pattern derives a new
+# texture while the frame is being rendered, which used to poison the default
+# framebuffer and made the post-render readback fail.
+--frame frame.js --frames 1 --width 96 --height 64 --fps 10 --unpaced --snapshot snapshot.png

@@ -1,0 +1,14 @@
+pattern 255,0,0,255 0,255,0,255 255,0,0,255 0,255,0,255
+roundRect in 224,176,0,255 corner 32,64,96,255
+roundRect array in 224,176,0,255 tl 224,176,0,255 tr 32,64,96,255
+ellipse in 224,176,0,255 out 32,64,96,255
+transform 2.00,0.00,0.00,3.00,10.00,20.00
+matrixTransform 2.00,0.00,0.00,3.00,4.00,5.00
+resetTransform 1.00,0.00,0.00,1.00,0.00,0.00
+alpha high 0,255,0,255 low 32,64,96,255
+imageData 2x2 16 255,0,0,255
+putImageData 255,0,0,255
+edge 4x4 out 0,0,0,0 in 32,64,96,255
+attrs alpha sync srgb
+lost no
+reset 1.00,0.00,0.00,1.00,0.00,0.00 pixel 0,0,0,0

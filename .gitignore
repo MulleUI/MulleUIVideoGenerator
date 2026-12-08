@@ -34,3 +34,5 @@ test*/**/*.tmp.*
 *.avi
 test*/**/*.gif
 
+# a PNG sequence a demo run generates
+/pngs/

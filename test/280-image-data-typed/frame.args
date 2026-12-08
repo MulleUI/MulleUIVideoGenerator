@@ -1,0 +1,6 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# One unpaced frame that verifies ImageData uses Uint8ClampedArray for
+# createImageData, getImageData, set(), subarray(), copy construction and
+# putImageData.
+--frame frame.js --frames 1 --width 96 --height 64 --fps 10 --unpaced

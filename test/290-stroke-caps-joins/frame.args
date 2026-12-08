@@ -1,0 +1,5 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# One unpaced frame that checks lineCap, lineJoin and miterLimit handling in
+# `isPointInStroke` for open and closed paths.
+--frame frame.js --frames 1 --width 200 --height 140 --fps 10 --unpaced

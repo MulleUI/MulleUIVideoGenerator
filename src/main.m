@@ -37,6 +37,8 @@
 #import "UIVideoGeneratorControl.h"
 #import "UIVideoGeneratorLayer.h"
 
+#import <mulle-frame/CGFrame.h>
+
 #include <assert.h>
 #include <errno.h>
 #include <math.h>
@@ -49,24 +51,10 @@
 
 
 //
-// The Cairo build and the aex-gl build share everything below the context
-// creation. aex-gl is a software GLES2 implementation, so its header is the
-// only extra thing this file needs; when it is not a dependency, the Cairo
-// bitmap context is used instead.
+// aex-gl is a software GLES2 implementation. Its header starts the process
+// wide framebuffer that the CGContext/NanoVG backend draws into.
 //
-#if __has_include( <mulle-aex-gl/gl_es2_impl.h>)
-# include <mulle-aex-gl/gl_es2_impl.h>
-# import <MulleCGNanovg/CGContext+nanovg.h>
-
-//
-// nanovg.h defines NVGcolor, which MulleCG's CGColor.h already defines as
-// the compatible struct, so only the frame calls this file needs are
-// declared here.
-//
-extern void   nvgBeginFrame( struct NVGcontext *vg, float width, float height, float pixelRatio);
-extern void   nvgEndFrame( struct NVGcontext *vg);
-# define MULLE_UIVIDEO_GENERATOR_HAVE_AEX_GL  1
-#endif
+#include <mulle-aex-gl/gl_es2_impl.h>
 
 
 //
@@ -100,8 +88,6 @@ enum
 //
 static volatile sig_atomic_t   stopSignal;
 
-
-#if defined( MULLE_UIVIDEO_GENERATOR_HAVE_AEX_GL)
 
 //
 // aex-gl has no window and no OS surface. It owns one process wide software
@@ -155,8 +141,6 @@ static volatile sig_atomic_t   stopSignal;
 }
 
 @end
-
-#endif
 
 
 static void   rememberStopSignal( int signal)
@@ -665,11 +649,7 @@ static struct option   *findOption( char *name)
 
 int   main( int argc, char *argv[])
 {
-#if defined( MULLE_UIVIDEO_GENERATOR_HAVE_AEX_GL)
    UIVideoGeneratorAexSurface   *surface;
-#else
-   CGCairoBitmapContext         *cairoContext;
-#endif
    CGContext                    *context;
    char                     *argument;
    char                     *equals;
@@ -848,7 +828,6 @@ int   main( int argc, char *argv[])
    if( arguments.randomSeedGiven)
       [MulleJS setRandomSeed:(unsigned long long) arguments.randomSeed];
 
-#if defined( MULLE_UIVIDEO_GENERATOR_HAVE_AEX_GL)
    //
    // aex-gl is software GLES2, so there is still no window and no display:
    // the surface starts the one framebuffer and NanoVG draws into it. A frame
@@ -872,18 +851,6 @@ int   main( int argc, char *argv[])
    // The context borrows the OS context unretained (CGContextBase stores
    // _OSWindow without retaining it), so the surface has to outlive it.
    //
-#else
-   //
-   // No window, no UIApplication, no GL: the Cairo context rasterizes on the
-   // CPU. A frame needs far less than its slice of a second, so the pacing
-   // below mostly sleeps.
-   //
-   cairoContext = [CGCairoBitmapContext contextWithPixelSize:CGPixelSizeMake( arguments.width,
-                                                                          arguments.height)
-                                              nameUTF8String:"MulleUIVideoGenerator"];
-   context      = cairoContext;
-#endif
-
    if( ! context)
    {
       fprintf( stderr, "MulleUIVideoGenerator: could not create a render context\n");
@@ -982,23 +949,19 @@ int   main( int argc, char *argv[])
 
       @autoreleasepool
       {
-#if defined( MULLE_UIVIDEO_GENERATOR_HAVE_AEX_GL)
-         {
-            struct NVGcontext   *vg;
+         struct CGFrameInfo   frameInfo;
 
-            //
-            // NanoVG records between a frame begin and end. The Cairo backend
-            // rasterizes immediately, but GLES2 drops every draw without
-            // this, which leaves the framebuffer black.
-            //
-            vg = CGContextGetNVGContext( (CGContextRef) context);
-            nvgBeginFrame( vg, arguments.width, arguments.height, 1.0);
-            [layer renderFrameInContext:context];
-            nvgEndFrame( vg);
-         }
-#else
+         //
+         // One frame through the supported lifecycle. beginRender: starts
+         // NanoVG and sets the viewport, endRender: flushes it. This is the
+         // state a shader application asserts on: it suspends and resumes the
+         // render, which is only valid while the context says it is rendering.
+         //
+         frameInfo = CGFrameInfoFBMake( CGPixelSizeMake( arguments.width, arguments.height),
+                                        1.0, 1.0);
+         [context beginRender:&frameInfo];
          [layer renderFrameInContext:context];
-#endif
+         [context endRender];
       }
 
       if( arguments.strict && [layer scriptErrors])

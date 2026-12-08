@@ -1,0 +1,9 @@
+butt out out
+square in in in
+round in out in
+bevel out out in
+round join out in in
+miter 1 out out in
+miter 2 in in in
+closed bevel out out
+closed miter in in

@@ -1,0 +1,9 @@
+defaults #000000|#000000|1|source-over|1|butt|miter|10|10px sans|start|alphabetic|0
+set #112233|#445566|0.5|xor|7|round|bevel|3|14px sans|right|top|2
+paint identity true
+changed #ff0000|#00ff00|0.25|copy|19|square|round|8|23px sans|center|middle|5
+restored paint|#445566|0.5|xor|7|round|bevel|3|14px sans|right|top|2
+paint identity restored true
+restore stroke width 20 near in far out
+reset defaults #000000|#000000|1|source-over|1|butt|miter|10|10px sans|start|alphabetic|0
+reset stroke width 1 near out far out

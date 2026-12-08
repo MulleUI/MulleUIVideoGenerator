@@ -1,0 +1,5 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# One frame is enough. The script runs a 3x3 edge kernel over a white
+# rectangle. The interior averages to black, the left edge stays white.
+--setup setup.js --frame frame.js --frames 1 --width 32 --height 24 --fps 10 --unpaced

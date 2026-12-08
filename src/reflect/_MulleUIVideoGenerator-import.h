@@ -12,21 +12,6 @@
  */
 
 // To remove the following dependency (headers and library) completely:
-//   `mulle-sde dependency remove MulleGraphicsJS`
-// (Use 8E68A093-7471-4E12-AE25-67C087C09851 instead of MulleGraphicsJS, if there are duplicate entries)
-//
-// You can tweak the following #import with these commands:
-//    remove #import      : `mulle-sde dependency mark MulleGraphicsJS no-header`
-//    rename              : `mulle-sde dependency|library set MulleGraphicsJS include whatever.h`
-//    reorder             : `mulle-sde dependency move MulleGraphicsJS <up|down>`
-//    toggle objc         : `mulle-sde dependency mark MulleGraphicsJS [no-]import`
-//    toggle public       : `mulle-sde dependency mark MulleGraphicsJS [no-]public`
-//    toggle optional     : `mulle-sde dependency mark MulleGraphicsJS [no-]require`
-//    remove for platform : `mulle-sde dependency mark MulleGraphicsJS no-platform-<uname>`
-//        (use `mulle-sourcetree-to-c --unames` to list known values)
-#import <MulleGraphicsJS/MulleGraphicsJS.h>   // MulleGraphicsJS
-
-// To remove the following dependency (headers and library) completely:
 //   `mulle-sde dependency remove MulleVideo`
 // (Use A2B94FA0-644C-4A02-89B5-16CC53B96233 instead of MulleVideo, if there are duplicate entries)
 //
@@ -85,6 +70,36 @@
 //    remove for platform : `mulle-sde dependency mark MulleCGNanovgGL no-platform-<uname>`
 //        (use `mulle-sourcetree-to-c --unames` to list known values)
 #import <MulleCGNanovgGL/MulleCGNanovgGL.h>   // MulleCGNanovgGL
+
+// To remove the following dependency (headers and library) completely:
+//   `mulle-sde dependency remove MulleGraphicsCanvas`
+// (Use 8E997ABF-E4BD-485C-957A-D223819C88BB instead of MulleGraphicsCanvas, if there are duplicate entries)
+//
+// You can tweak the following #import with these commands:
+//    remove #import      : `mulle-sde dependency mark MulleGraphicsCanvas no-header`
+//    rename              : `mulle-sde dependency|library set MulleGraphicsCanvas include whatever.h`
+//    reorder             : `mulle-sde dependency move MulleGraphicsCanvas <up|down>`
+//    toggle objc         : `mulle-sde dependency mark MulleGraphicsCanvas [no-]import`
+//    toggle public       : `mulle-sde dependency mark MulleGraphicsCanvas [no-]public`
+//    toggle optional     : `mulle-sde dependency mark MulleGraphicsCanvas [no-]require`
+//    remove for platform : `mulle-sde dependency mark MulleGraphicsCanvas no-platform-<uname>`
+//        (use `mulle-sourcetree-to-c --unames` to list known values)
+#import <MulleGraphicsCanvas/MulleGraphicsCanvas.h>   // MulleGraphicsCanvas
+
+// To remove the following dependency (headers and library) completely:
+//   `mulle-sde dependency remove MulleGraphicsCanvasJS`
+// (Use 80493A7D-8B95-4870-9CE9-45EAC126D300 instead of MulleGraphicsCanvasJS, if there are duplicate entries)
+//
+// You can tweak the following #import with these commands:
+//    remove #import      : `mulle-sde dependency mark MulleGraphicsCanvasJS no-header`
+//    rename              : `mulle-sde dependency|library set MulleGraphicsCanvasJS include whatever.h`
+//    reorder             : `mulle-sde dependency move MulleGraphicsCanvasJS <up|down>`
+//    toggle objc         : `mulle-sde dependency mark MulleGraphicsCanvasJS [no-]import`
+//    toggle public       : `mulle-sde dependency mark MulleGraphicsCanvasJS [no-]public`
+//    toggle optional     : `mulle-sde dependency mark MulleGraphicsCanvasJS [no-]require`
+//    remove for platform : `mulle-sde dependency mark MulleGraphicsCanvasJS no-platform-<uname>`
+//        (use `mulle-sourcetree-to-c --unames` to list known values)
+#import <MulleGraphicsCanvasJS/MulleGraphicsCanvasJS.h>   // MulleGraphicsCanvasJS
 
 #ifdef __has_include
 # if __has_include( "_MulleUIVideoGenerator-include.h")

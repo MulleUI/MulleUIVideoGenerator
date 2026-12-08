@@ -1,0 +1,7 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# One unpaced frame that reads every Canvas property back, exercises the
+# save/restore stack for every property, checks paint object identity across
+# save/restore, and proves that restore/reset no longer leave the native line
+# width stale for isPointInStroke.
+--frame frame.js --frames 1 --width 128 --height 64 --fps 10 --unpaced

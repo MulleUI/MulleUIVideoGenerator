@@ -1,1 +1,2 @@
+nanovg context "MulleUIVideoGenerator" : GLES v2.0+ EdgeAA Stencil
 frames=31 emitted=3 errors=0 bytes=2652

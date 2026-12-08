@@ -1,0 +1,12 @@
+path rect in 224,176,0,255 out 16,32,48,255
+path triangle in 0,192,0,255 out 16,32,48,255
+path addPath in 255,0,0,255 out 16,32,48,255
+path ellipse in 0,255,255,255 out 16,32,48,255
+path roundRect in 255,255,255,255 corner 16,32,48,255
+path stroke in 255,128,0,255 out 16,32,48,255
+hit fill in out
+hit stroke in out
+path roundRect array in 0,255,128,255 tl 0,255,128,255 tr 16,32,48,255
+path copy 255,0,255,255
+path svg in 128,128,255,255 out 16,32,48,255
+hit svg in out

@@ -1,0 +1,10 @@
+fill path 255,0,0,255 current 0,255,0,255
+stroke path current 0,0,255,255
+current hit in out
+ctm hit in out
+ctm stroke in out
+nonzero center 0,0,255,255 in
+evenodd rejected
+evenodd pixel 16,24,32,255
+nonzero current 255,255,0,255
+evenodd hit rejected

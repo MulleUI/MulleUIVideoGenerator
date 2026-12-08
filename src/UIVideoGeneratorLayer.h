@@ -159,10 +159,10 @@
 
 //
 // One frame: the caller drives this, there is no window and no UIApplication.
-// Any CGContext will do - the Cairo bitmap context this program creates, or a
-// window's context when the layer is used inside a UI hierarchy. The canvas
-// comes from -canvas, and a render loop stops itself when -quitRequested or
-// the frame limit is reached.
+// Any CGContext will do - the aex-gl software GLES2 context this program
+// creates, or a window's context when the layer is used inside a UI
+// hierarchy. The canvas comes from -canvas, and a render loop stops itself
+// when -quitRequested or the frame limit is reached.
 //
 - (BOOL) renderFrameInContext:(CGContext *) context;
 

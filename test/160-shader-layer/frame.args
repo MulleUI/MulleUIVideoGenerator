@@ -1,0 +1,5 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# One frame is enough. The script renders a red layer, inverts it with a
+# Pixi-style fragment shader and composites the result into the frame.
+--frame frame.js --frames 1 --width 32 --height 24 --fps 10 --unpaced

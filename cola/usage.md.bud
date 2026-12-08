@@ -221,6 +221,22 @@ shows it as `emitted=0 bytes=0` either way.
 The layer's `-setOutputFileUTF8String:` finalizes the previous movie first, so
 a run that switches files yields one finalized movie per file.
 
+## PNG sequence to GIF
+
+`demo/png-sequence.js` draws `pngs/png-<n>.png`, one image per frame, so a run
+turns stills into a movie or an animated GIF. Make the stills, then play them:
+
+``` sh
+mkdir -p pngs
+for i in 0 1 2 3 4 5 6 7; do
+   mulle-sde run -- --frames 1 --start-frame $((i * 20)) --width 240 --height 180 \
+                    --snapshot pngs/png-$i.png demo/plasma.js
+done
+mulle-sde run -- --frames 8 --fps 8 --width 240 --height 180 \
+                 --setup demo/png-sequence.setup.js \
+                 --output png-sequence.gif demo/png-sequence.js
+```
+
 ## Single frame snapshots
 
 A whole movie is a clumsy way to find out what a frame looks like. `--snapshot`

@@ -1,0 +1,5 @@
+# Arguments to call `MulleUIVideoGenerator` with.
+#
+# One frame is enough. The script applies a packed 5x4 sepia colour matrix
+# to a mid-grey layer and checks the resulting pixel.
+--setup setup.js --frame frame.js --frames 1 --width 32 --height 24 --fps 10 --unpaced
