@@ -48,3 +48,21 @@ export MULLE_SDE_CRAFT_TARGET="craftorder"
 # test environment inheriting it.
 #
 export MULLE_SOURCETREE_CONFIG_NAME_MULLE_UI_VIDEO_GENERATOR="aex-gl"
+#
+#
+#
+export TEST_PROJECT_URL="https://github.com/MulleUI/MulleUIVideoGenerator/archive/latest.tar.gz"
+
+
+#
+#
+#
+export TEST_PROJECT_NODETYPE="tar"
+
+
+#
+#
+#
+export TEST_PROJECT_TAG="latest"
+
+

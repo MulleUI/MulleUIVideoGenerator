@@ -1,7 +1,7 @@
 {
    project =
    {
-      description="🎬 Draws a MulleJS canvas script into an AVI movie, one script run per frame";
+      description="Part of [MulleUI](https://github.com/MulleUI) — UIKit-shaped modular GUI libraries for mulle-objc.";
       domain="github";
       language="c";
       dialect="objc";
@@ -14,11 +14,34 @@
    dependencies =
    (
       {
+         domain="";
+         name="mulle-aex-gl";
+         repo="mulle-aex-gl";
+         url="file:///home/src/srcO/MulleUI/mulle-aex-gl";
+         user="";
+      },
+      {
+         description="🚶🚶🚶 MulleInvocationQueue runs methods in a separate thread";
+         domain="github";
+         name="MulleInvocationQueue";
+         repo="MulleInvocationQueue";
+         url="https://github.com/MulleFoundation/MulleInvocationQueue";
+         user="MulleFoundation";
+      },
+      {
          description="Part of [MulleUI](https://github.com/MulleUI) — UIKit-shaped modular GUI libraries for mulle-objc.";
          domain="github";
-         name="MulleGraphicsJS";
-         repo="MulleGraphicsJS";
-         url="https://github.com/MulleUI/MulleGraphicsJS";
+         name="MulleCGNanovgGL";
+         repo="MulleCGNanovgGL";
+         url="https://github.com/MulleUI/MulleCGNanovgGL";
+         user="MulleUI";
+      },
+      {
+         description="JavaScript binding for the MulleGraphics Canvas 2D API.";
+         domain="github";
+         name="MulleGraphicsCanvasJS";
+         repo="MulleGraphicsCanvasJS";
+         url="https://github.com/MulleUI/MulleGraphicsCanvasJS";
          user="MulleUI";
       },
       {
@@ -30,28 +53,12 @@
          user="MulleUI";
       },
       {
-         description="🛸 MulleCGCairo does something";
-         domain="github";
-         name="MulleCGCairo";
-         repo="MulleCGCairo";
-         url="https://github.com/MulleUI/MulleCGCairo";
-         user="MulleUI";
-      },
-      {
          description="▶️  Startup code for MulleObjC";
          domain="github";
          name="MulleObjC-startup";
          repo="MulleObjC-startup";
-         url="https://github.com/mulle-objc/MulleObjC-startup";
-         user="mulle-objc";
-      },
-      {
-         description="🚶🚶🚶 MulleInvocationQueue runs methods in a separate thread";
-         domain="github";
-         name="MulleInvocationQueue";
-         repo="MulleInvocationQueue";
-         url="https://github.com/MulleFoundation/MulleInvocationQueue";
-         user="MulleFoundation";
+         url="https://github.com/nat/MulleObjC-startup";
+         user="nat";
       }
    );
 }
