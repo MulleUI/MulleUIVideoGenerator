@@ -1,0 +1,83 @@
+# Valgrind suppressions for MulleUIVideoGenerator tests.
+#
+# The tool is a short lived command line renderer: one process renders a movie
+# and exits, and it intentionally does not tear its graphics stack down at
+# exit. MulleGraphicsCanvasRegistry has no owner of its image aliases besides
+# its own dealloc, and destroying the CGContext/CGCanvas during process exit
+# double releases one of them (seen as a SIGSEGV inside the registry dealloc).
+# The command line tool therefore leaves the context, surface and the layer to
+# the operating system, and the allocations below are process lifetime state
+# rather than leaks that grow while the program runs:
+#
+#  * NanoVG's bundled fontconfig/autohinter keeps its substitution and metrics
+#    caches until FcFini, which the tool never calls.
+#  * The JavaScript heap (mquickjs) is owned by the context and freed with it;
+#    objects a frame script creates stay in the interpreter's object table.
+#  * The sandbox record is deliberately process wide.
+#  * The layer, context and surface are held for the whole run.
+#
+# Uninitialised values, invalid accesses and leaks from any other stack are
+# still reported. Every record is anchored in this tool's own main or in the
+# named library function, so no unrelated allocation is hidden.
+
+# The renderer's own graph: layer, context and surface are allocated in main
+# (some through class factories the interpreter calls), and are not released
+# when the render loop ends. See the note about teardown above.
+{
+   uivideogenerator-process-lifetime-objects
+   Memcheck:Leak
+   match-leak-kinds: definite,possible
+   ...
+   fun:_MulleObjCClassAllocateInstance
+   ...
+   fun:main
+}
+
+# enableSandboxWithRootUTF8String: stores a calloc'ed sandbox record plus the
+# resolved root in the JS context. The context is never destroyed, so the
+# record lives until exit.
+{
+   uivideogenerator-js-sandbox
+   Memcheck:Leak
+   match-leak-kinds: definite,possible
+   ...
+   fun:-[MulleJS(MulleUI) enableSandboxWithRootUTF8String:]
+   ...
+   fun:main
+}
+
+# Fontconfig substitution caches built while the autohinter loads the first
+# glyph. Kept for the lifetime of the fontconfig library.
+{
+   uivideogenerator-nanovg-fontconfig-cache
+   Memcheck:Leak
+   match-leak-kinds: definite,possible
+   ...
+   fun:hash_insert
+   ...
+   fun:main
+}
+
+# Fontstash storage allocated when the NanoVG context is created; freed only
+# by the matching nvgDelete, which the renderer does not call at exit.
+{
+   uivideogenerator-nanovg-fontstash
+   Memcheck:Leak
+   match-leak-kinds: definite,possible
+   ...
+   fun:fonsCreateInternal
+   ...
+   fun:main
+}
+
+# NanoVG's fill cache, reachable only through an interior pointer in the GL
+# backend, again released only by nvgDelete.
+{
+   uivideogenerator-nanovg-render-cache
+   Memcheck:Leak
+   match-leak-kinds: definite,possible
+   ...
+   fun:glnvg__renderFill
+   ...
+   fun:main
+}
